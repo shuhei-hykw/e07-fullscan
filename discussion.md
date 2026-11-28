@@ -2683,3 +2683,27 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
 - So: K = 16 keeps 0.13 of 0.30 (43 %) at 16x rejection; the target was
   70 % at 100x. Polyline topology is not the tool. Recheck on 110 views
   when nagara80 polylines are done; next candidate is a crop CNN.
+
+## 2026-11-29 02:00 JST Result (Claude, fullscan): Fable round 5 and the truth-prong check
+
+- Fable round 5: the target (70 % at 100x) is missed by 3x, so more views
+  will not change it; topology > present_first is not shown (3 views);
+  but "topology is weak" needs a truth check first. Stop the nagara80
+  polyline export (load 87 on 24 cores). Next is a crop CNN, which needs
+  >= 500 embedded captures (we have about 110, all eval events).
+- nagara80 polyline export stopped (0 of 80 done).
+- prong_recovery.py (nagara30, 60 embedded events, 164 charged capture
+  prongs with range >= 3 um):
+  - found (>= 50 % of samples within 3 um of a polyline, first 30 um):
+    0.35 (real twin 0.02);
+  - a found polyline ends within 8 um of the vertex: 0.21 (0.01);
+  - events with >= 2 prongs ending at the vertex: 0.15 (0.00).
+- Paired features at the truth vertex, embedded vs real twin: AUC
+  0.70-0.82 (n_end 0.82, n_prong 0.80). That says "something is here",
+  which presence and darkness already say; among the stage-input
+  candidates, which are all branch points, it does not separate.
+- Verdict: the B' polylines carry only about a third of the prongs and
+  rarely the vertex, so polyline topology is information-limited, not
+  just badly featured. Pixel-level crops are the next step. User decision
+  needed: generate more embedded captures for training (peer crop-mode
+  renderer, about half a day, then a few-thousand-capture render).

@@ -248,6 +248,13 @@ these features against present-first (GroupKFold by view pair, net
 capture embedded - real twin at final K 1-64, far-AUC check;
 `results/sim_eval/topo_stage.txt`).
 
+`prong_recovery.py` checks whether the sim capture prongs are in the B'
+polylines at all: per charged capture prong (range >= 3 um), the
+fraction of its first 30 um within 3 um of a polyline, and whether such
+a polyline ends within 8 um of the vertex, against the real twin; plus
+paired topology features at the truth vertex, embedded vs real twin
+(`results/sim_eval/prong_recovery.txt`).
+
 `oracle_rank.py` is the oracle test on sim truth (labels from
 e07-g4-hypernuclei `output/simlabels`): HistGradientBoosting and
 logistic rankers trained on the v26 embedded captures (union cut, no
