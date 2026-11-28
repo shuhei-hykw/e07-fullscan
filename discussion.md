@@ -2649,3 +2649,37 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   +33 / +43 / +50 / +56 % (with them: +28 / +40 / +47 / +57 %).
 - So the A depth hole costs little, and the B' top-5000 input is the
   right fix either way.
+
+## 2026-11-29 01:32 JST Plan (Claude, fullscan): topology stage on nagara30
+
+- B' polylines are saved for the 4 nagara30 sets (30 npz each); nagara80
+  is running.
+- Run topo_features.py on twoview_v26_nagara30_{A,B}{,_real}: per
+  candidate of the pool (all A + B' top 5000), counts and lengths of
+  polylines ending within 8 um, and the common-vertex fit of their ends.
+- Run topo_stage.py: input = top 256 / 1024 per view by present-first;
+  HGB with and without the topology features, GroupKFold by view pair,
+  net capture (embedded - real twin) at final K 1-64, far-AUC check.
+- Success: hgb+topo keeps the input's net capture at K of a few per view
+  clearly better than present_first. 60 views only, so treat it as a
+  first look; repeat on 110 views when nagara80 is done.
+
+## 2026-11-29 01:56 JST Result (Claude, fullscan): topology stage, nagara30 (60 views)
+
+- Input top 256/view by present-first: net capture +0.30 (18 views of
+  60 have a capture in the input; one view = 0.017).
+- Net at final K = 4 / 8 / 16 / 64:
+  - present_first +0.02 / +0.05 / +0.08 / +0.22;
+  - hgb (review + presence) +0.03 / +0.05 / +0.08 / +0.15;
+  - hgb+topo v1 +0.07 / +0.10 / +0.13 / +0.17;
+  - hgb+topo v2 (+ prong count after pairing anti-parallel ends)
+    +0.08 / +0.12 / +0.13 / +0.15.
+- Input top 1024: hgb+topo is no better than present_first.
+- far-AUC 0.50 everywhere.
+- Why: every candidate is a B' branch point, and the 6 px polylines are
+  fragmented in the background too. Captures vs background (input top
+  256): n_end 3.7 vs 4.0, n_prong 3.3 vs 3.4, n_prong_short 2.1 vs 2.4,
+  n_through 0.2 vs 0.3. Only open_angle differs (119 vs 165 deg).
+- So: K = 16 keeps 0.13 of 0.30 (43 %) at 16x rejection; the target was
+  70 % at 100x. Polyline topology is not the tool. Recheck on 110 views
+  when nagara80 polylines are done; next candidate is a crop CNN.

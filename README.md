@@ -237,6 +237,17 @@ of a sim set (same run as `union_inputs.bprime`; npz per event under
 `results/sim_eval/polys/`), for the vertex-topology stage;
 `run_polys.sh` runs it on the two-view sets.
 
+`topo_features.py SET` computes vertex-topology features of the
+stage-input pool (all A + B' top 5000) from those polylines: counts and
+lengths of polylines ending within 8 um, a least-squares common point of
+their end directions (rms, shift, opening angle), and the prong count
+after pairing anti-parallel ends (a broken through track)
+(`results/sim_eval/<SET>_topo.parquet`). `topo_stage.py` takes the top
+256 / 1024 per view by present-first and compares HGB with and without
+these features against present-first (GroupKFold by view pair, net
+capture embedded - real twin at final K 1-64, far-AUC check;
+`results/sim_eval/topo_stage.txt`).
+
 `oracle_rank.py` is the oracle test on sim truth (labels from
 e07-g4-hypernuclei `output/simlabels`): HistGradientBoosting and
 logistic rankers trained on the v26 embedded captures (union cut, no
