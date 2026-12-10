@@ -2717,3 +2717,26 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   the hand-off. Renderer side: peer. Training / eval side (GroupKFold by
   view, masked-capture leak gate, specials and stars as the real check):
   Claude, fullscan.
+
+## 2026-12-10 13:00 JST Plan (Claude, fullscan): crop CNN on the peer training crops
+
+- Input: e07-g4-hypernuclei data/crops/crops_v26_train (peer 07bb830;
+  2996 samples from train_nagara.root on 749 non-eval train view pairs;
+  31 slices x 192 x 192 per view, emb / real twin / cls, A and B aligned).
+- Numeric leak check (40 sample-views): emb and real differ only within
+  about 10 px (xy) of the rendered-track footprint (changed fraction
+  0.64 / 0.35 / 0.13 at 0-3 / 3-6 / 6-10 px, 0.005 at 10-20, 0.001
+  beyond), so the embedding is local.
+- scripts/crop_cnn.py: 2.5D CNN, 62 channels (31 slices x 2 views),
+  128 px window, vertex jittered <= 24 px (= the 12 um label radius);
+  positive = embedded window, negative = the real twin at the same window
+  plus random real windows; flips / rot90; 80/20 split by view_a for
+  early stopping. Model -> results/crop_cnn/model.pt (GPU, e07-srv).
+- scripts/crop_eval.py: the 110 two-view eval events (disjoint
+  backgrounds), top 256 per view by present-first, emb and real twin
+  windows centred on each candidate (other view via pair.json), CNN
+  score, net capture at K 1-64 vs present_first (as topo_stage).
+  Then the 9 specials and the real stars.
+- Asked the peer for hard negatives (one rendered through-going or
+  stopping track without a vertex), so the CNN does not learn "any
+  rendered track".
