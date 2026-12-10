@@ -2707,3 +2707,13 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   just badly featured. Pixel-level crops are the next step. User decision
   needed: generate more embedded captures for training (peer crop-mode
   renderer, about half a day, then a few-thousand-capture render).
+
+## 2026-12-10 10:07 JST Decision (user): go for the crop CNN
+
+- User: "進めて" in reply to the crop-CNN question (crop-mode renderer
+  in e07-g4-hypernuclei, then a render of a few thousand captures from
+  data/sim/nagara.root on non-eval backgrounds; >= 500 for training).
+- Peer session e07-g4-hypernuclei-e9 is not reachable now; this entry is
+  the hand-off. Renderer side: peer. Training / eval side (GroupKFold by
+  view, masked-capture leak gate, specials and stars as the real check):
+  Claude, fullscan.
