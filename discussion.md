@@ -2835,3 +2835,20 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   plausibly the specials.
 - Next: v8 = DR train + DR hardneg without the "star" kind (through,
   stop, cross, outside), via the new --hardneg-kinds option. Running.
+
+## 2026-12-10 19:56 JST Result (Claude, fullscan): v8 (no star negatives), v9 (incoming Xi-)
+
+- Peer: the sim captures had NO incoming Xi- track (emulsim starts at
+  rest); pi- star negatives always have one. Peer rendered
+  crops_v26dr2_train (1aa7705): every capture gets an incoming Xi-
+  (G4 gun, 0-40 deg, residual range >= 300 um, dE/dx grains, DR).
+- Specials within 16/64/256 (rescaled), stars at K 1/4/16/64, sim
+  (specials protocol; the eval events still lack the incoming Xi-):
+  - v8 = dr_train + dr_hardneg without star: 1/2/3; .00/.00/.00/.21;
+    .86/.98/1.00.
+  - v9 = dr2_train + dr_hardneg (all kinds): 1/2/4; .00/.00/.03/.17;
+    .64/.88/.98.
+- So the incoming track does not rescue real data. All models with DR
+  positives (v5, v6, v8, v9) put real stars below chance; the default-
+  render positives (v3, v4, v7rev) are at or above n_tracks on the
+  specials and above chance on stars. Asking Fable (round 7).
