@@ -93,9 +93,18 @@ def val_views(roots):
   return set(rng.choice(views, int(len(views) * VAL_FRAC), replace=False))
 
 
-def split(root, val_v):
+def kind(npz):
+  """negative.kind of a hard-negative sample (None for captures)."""
+  meta = json.loads(npz.with_suffix(".json").read_text())
+  return (meta.get("negative") or {}).get("kind")
+
+
+def split(root, val_v, kinds=None):
   idx = pd.read_csv(root / "index.csv")
   files = [root / f"s{s:05d}.npz" for s in idx["sample"]]
+  if kinds:
+    keep = np.array([kind(f) in kinds for f in files])
+    idx, files = idx[keep], [f for f, k in zip(files, keep) if k]
   is_val = idx.view_a.isin(val_v).to_numpy()
   return ([f for f, v in zip(files, is_val) if not v],
           [f for f, v in zip(files, is_val) if v])
@@ -115,6 +124,8 @@ def main():
   ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
   ap.add_argument("--set", default="crops_v26_train")
   ap.add_argument("--hardneg", default=None)
+  ap.add_argument("--hardneg-kinds", nargs="*", default=None,
+                  help="keep only these negative.kind values")
   ap.add_argument("--name", default="cropnet_v1")
   ap.add_argument("--epochs", type=int, default=EPOCHS)
   ap.add_argument("--view-drop", type=float, default=0.0)
@@ -129,7 +140,7 @@ def main():
   sets = [Pairs(tr, True, True, SEED, args.view_drop)]
   vsets = [Pairs(va, True, False, SEED)]
   if args.hardneg:
-    htr, hva = split(roots[1], val_v)
+    htr, hva = split(roots[1], val_v, args.hardneg_kinds)
     sets.append(Pairs(htr, False, True, SEED + 1, args.view_drop))
     vsets.append(Pairs(hva, False, False, SEED + 1))
   train = torch.utils.data.ConcatDataset(sets)

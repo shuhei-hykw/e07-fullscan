@@ -2814,3 +2814,24 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   positive" and real grains score low. Another sign that the CNN keys
   on render appearance. Not a usable model; wait for
   crops_v26dr_hardneg (same randomisation) and train on DR pairs only.
+
+## 2026-12-10 18:17 JST Result (Claude, fullscan): v6 (DR both) and v7rev (reverse leak test)
+
+- Specials within 16/64/256 (rescaled), stars share in top K 1/4/16/64,
+  sim specials protocol within 16/64/256:
+  - v6 = crops_v26dr_train + crops_v26dr_hardneg (all 5 kinds):
+    specials 1/2/4 of 9; stars .00/.00/.01/.13 (random .01/.03/.10/.29);
+    sim .84/.94/1.00.
+  - v7rev = crops_v26_train (default render) + crops_v26dr_hardneg:
+    specials 5/6/8 of 9 (n_tracks 3/6/7); stars .07/.14/.29/.46 (best
+    so far; pf .01/.03/.16/.33); sim .88/.92/.96.
+- Reading: both are confounded. v5 (DR pos, default neg) and v7rev
+  (default pos, DR neg) flip on real data, so the CNN still uses render
+  appearance; real grains resemble the default (calibrated) render, so
+  v7rev scores real vertices high partly for that reason. v6, where
+  appearance is neutral, puts real stars below chance: its hard
+  negatives include rendered pi- capture stars ("star" kind), so it
+  learns "stars are negative", which hits real spallation stars and
+  plausibly the specials.
+- Next: v8 = DR train + DR hardneg without the "star" kind (through,
+  stop, cross, outside), via the new --hardneg-kinds option. Running.
