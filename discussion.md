@@ -2852,3 +2852,24 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   positives (v5, v6, v8, v9) put real stars below chance; the default-
   render positives (v3, v4, v7rev) are at or above n_tracks on the
   specials and above chance on stars. Asking Fable (round 7).
+
+## 2026-12-10 19:58 JST Discussion (Fable round 7): stop iterating, ask the user
+
+- No label bug in crop_cnn.py (anchors, kinds, view-drop checked).
+- v6/v8/v9 put the real stars low because their negatives include
+  rendered stars and crossings: the star metric is anti-selected for
+  them, not a sign of breakage. v5 vs v7rev flipping shows appearance is
+  the cue that survives to real data. Real candidate sites are never
+  training negatives, so ranking among real candidates is out of
+  distribution for every model.
+- v7rev (5/6/8) is presumed an artefact until tested: the specials have
+  become a development set (about nine looks; 5/9 vs 3/9 Fisher p ~0.6).
+- Train/eval mismatch to fix later: 31-slice patches with z jitter 10
+  give edge-replicated slices in training only (render ~51 slices).
+- Decisive test: the round-2 blind crops with eye grades (does the CNN
+  separate grade 3 from 0-1 better than n_tracks / darkness?).
+- Questions for the user: round-2 labels (300, or 100 first); more real
+  Xi events (30-50, ideally this scanner); target definition (any
+  vertex for review vs Xi-like only); fallback (n_tracks / logistic
+  ranker + human scanning) if the CNN does not beat it on round 2.
+- Model iteration paused here.
