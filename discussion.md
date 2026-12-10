@@ -2787,3 +2787,18 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   crops_v26dr_hardneg (+ label-neutral negatives as above).
 - crop_cnn.py: z-flip augmentation, JITTER_SL 10; training cropnet_v4
   on the current sets meanwhile.
+
+## 2026-12-10 14:53 JST Result (Claude, fullscan): v4 and the specials-protocol sim check
+
+- cropnet_v4 (v3 + z-flip, z jitter 10): specials within 16/64/256 =
+  2 / 3 / 7 of 9 (v3 1 / 6 / 8; n_tracks 3 / 6 / 7): noise at n = 9.
+  Stars K 4/16/64: .04/.19/.43 (random .03/.10/.29, pf .03/.16/.33).
+- crop_simsingle.py (Fable diagnostic 2): nagara30 sim in the specials
+  protocol (one view, other view zeroed, full pool, no presence), share
+  of views with the capture within 16/64/256 rescaled: cnn .88/.96/.98,
+  darkness .04/.12/.30, n_tracks .04/.14/.46 (n = 50).
+- So the sim-vs-specials gap is domain (render and/or scanner), not
+  protocol. Waiting for the peer DR sets (crops_v26dr_train, about 1 h;
+  crops_v26dr_hardneg with cross/star/outside negatives, about 3.5 h).
+- Note: old crops_v26_hardneg samples 1760 and 1863 are empty (peer);
+  harmless as negatives (emb = real).
