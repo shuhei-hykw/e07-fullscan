@@ -2802,3 +2802,15 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   crops_v26dr_hardneg with cross/star/outside negatives, about 3.5 h).
 - Note: old crops_v26_hardneg samples 1760 and 1863 are empty (peer);
   harmless as negatives (emb = real).
+
+## 2026-12-10 16:10 JST Result (Claude, fullscan): v5 = DR positives + old (non-DR) hard negatives
+
+- cropnet_v5: crops_v26dr_train + crops_v26_hardneg, view drop 0.5.
+  Specials within 16/64/256: 0 / 0 / 0 of 9 (rescaled ranks 980-3516);
+  stars K 16/64: .01/.13 (random .10/.29): below chance; sim specials
+  protocol .62/.82/.98 (v4 .88/.96/.98).
+- Reading: positives have randomised render appearance, negatives the
+  fixed default one, so the CNN learned "non-default rendered look =
+  positive" and real grains score low. Another sign that the CNN keys
+  on render appearance. Not a usable model; wait for
+  crops_v26dr_hardneg (same randomisation) and train on DR pairs only.
