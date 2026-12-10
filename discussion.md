@@ -2765,3 +2765,25 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   The likely cause is the render-real appearance gap (the CNN keys on
   how rendered grains look), not topology. The numeric gate (embedding
   local within 10 px) does not catch this.
+
+## 2026-12-10 14:31 JST Discussion (Fable round 6), specials slice order, DR render
+
+- Fable: sim eval cannot separate topology from "count rendered tracks"
+  (positives are the only windows with several rendered tracks). Do
+  first: label-neutral rendered negatives (crossings without vertex,
+  captures with the vertex outside the window, other stars), z-flip and
+  +-10 slice jitter; then appearance randomisation. Specials are now a
+  development set (v2/v3 chosen on them); freeze one metric (rescaled
+  rank <= 64). n = 9 gives wide CIs; >= 30-50 real events are needed.
+- Specials stacks have z increasing with slice index; full-scan stacks
+  decrease. Presenting the specials in full-scan order: v3 within
+  16 / 64 / 256 = 1 / 6 / 8 of 9 (was 1 / 3 / 7; n_tracks 3 / 6 / 7,
+  darkness 2 / 2 / 4).
+- v3 sim eval: net K 1/2/4/16/64 .24/.27/.28/.29/.29.
+- Peer: known render gaps (depth FWHM 5.4 vs 6.4 slices, beading,
+  darkness calibration +-30 %); specials are from another scanner;
+  the user says this full scan has no known E07 events. Peer renders
+  crops_v26dr_train (per-sample signal randomisation) and
+  crops_v26dr_hardneg (+ label-neutral negatives as above).
+- crop_cnn.py: z-flip augmentation, JITTER_SL 10; training cropnet_v4
+  on the current sets meanwhile.

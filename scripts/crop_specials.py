@@ -36,6 +36,7 @@ PX_UM = 0.507
 UM_PER_MM = 1000.0
 N_REF = 5770      # all A (~770) + B' top 5000 per view
 BATCH = 64
+Z_ORDER = -1   # full-scan stacks have z decreasing with slice index
 
 
 def candidates():
@@ -57,13 +58,17 @@ def candidates():
 def main():
   ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
   ap.add_argument("--name", default="cropnet_v3")
+  ap.add_argument("--z-order", type=int, default=Z_ORDER,
+                  help="slice order to present (-1: z decreasing as in "
+                  "the full-scan training stacks; 0: as stored)")
   args = ap.parse_args()
   dev = torch.device("cuda")
   model = cc.CropNet().to(dev)
   model.load_state_dict(torch.load(OUT / f"{args.name}.pt"))
   model.eval()
   d = candidates()
-  lines = [f"{args.name} on the specials (one view, other view zeroed): "
+  lines = [f"{args.name} on the specials (one view, other view zeroed, "
+           f"z order {args.z_order}): "
            f"best rank of a candidate within {TOL_UM:g} um / "
            f"{TOL_Z_UM:g} um; rescaled = rank x {N_REF} / N",
            f"  {'event':9s} {'N':>6s} {'n_near':>6s}  "
@@ -72,6 +77,8 @@ def main():
     gt = json.loads((SPECIALS / ev / "gt.json").read_text())
     sp = load_spng(SPECIALS / ev / "image.json")
     z, stack = sp.z_positions(), sp.read_stack()
+    if args.z_order and np.sign(np.diff(z).mean()) != args.z_order:
+      z, stack = z[::-1], stack[::-1]   # training stacks: z decreasing
     pos = g[["vx_px", "vy_px", "z_mean"]].to_numpy()
     blank = np.zeros((cc.N_SLICES, cc.WIN_PX, cc.WIN_PX), np.uint8)
     sc = []
@@ -95,7 +102,8 @@ def main():
       row += f" {b:6.0f} ({b * N_REF / len(g):5.0f})"
     lines.append(row)
     print(lines[-1], flush=True)
-  (OUT / f"specials_{args.name}.txt").write_text("\n".join(lines) + "\n")
+  tag = "" if args.z_order == Z_ORDER else f"_zorder{args.z_order}"
+  (OUT / f"specials_{args.name}{tag}.txt").write_text("\n".join(lines) + "\n")
   print("\n".join(lines))
 
 

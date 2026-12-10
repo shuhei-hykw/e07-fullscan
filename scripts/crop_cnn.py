@@ -32,7 +32,7 @@ REPO = Path(__file__).resolve().parents[1]
 CROPS = REPO.parent / "e07-g4-hypernuclei/data/crops"
 OUT = REPO / "results/crop_cnn"
 JITTER_PX = 24          # = 12 um, the candidate label radius
-JITTER_SL = 3
+JITTER_SL = 10         # specials z centring is looser
 VAL_FRAC = 0.2
 EPOCHS = 25
 BATCH = 32

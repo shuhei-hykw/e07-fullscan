@@ -74,7 +74,11 @@ class CropNet(nn.Module):
 
 
 def augment(x, rng):
-  """Random flips and 90-degree rotation of a (C, H, W) array."""
+  """Random flips (x, y and slice order of each view) and 90-degree
+  rotation of a (C, H, W) array."""
+  if rng.random() < 0.5:
+    x = x.reshape(2, N_SLICES, WIN_PX, WIN_PX)[:, ::-1].reshape(
+      N_CH, WIN_PX, WIN_PX)
   if rng.random() < 0.5:
     x = x[:, :, ::-1]
   if rng.random() < 0.5:
