@@ -2740,3 +2740,28 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
 - Asked the peer for hard negatives (one rendered through-going or
   stopping track without a vertex), so the CNN does not learn "any
   rendered track".
+
+## 2026-12-10 14:27 JST Result (Claude, fullscan): crop CNN v1-v3, sim vs real
+
+- cropnet_v1 (crops_v26_train only), v2 (+ crops_v26_hardneg as
+  negatives), v3 (v2 + other-view dropout 0.5). Val AUC (emb vs real
+  twin, val view_a) 1.000 / 0.999 / 0.999: trivial.
+- Sim, 110 two-view eval events (220 views), input top 256/view by
+  present-first (net +0.29); net at final K 1/2/4/16/64:
+  present_first .00/.00/.01/.05/.15; v1 .24/.27/.28/.29/.29;
+  v2 .25/.27/.28/.29/.29 (v3 running).
+- Real eye-good stars (70, two views where the VX+-1 neighbour covers,
+  else zeroed; input top 256 present-first, star in input 0.56), share
+  of stars in the top K 1/4/16/64: random .01/.03/.10/.29; pf
+  .01/.03/.16/.33; v1 .00/.03/.13/.33; v2 .01/.04/.09/.30; v3
+  .00/.10/.21/.37. Caveat: the stars are many-prong spallation stars,
+  not 3-prong Xi captures (montage checked), so off target.
+- Real specials (9 Xi-capture events, one view, other view zeroed; best
+  rank rescaled to 5770 candidates/view): within 16 / 64 / 256:
+  v3 1 / 3 / 7 of 9; v2 3 / 3 / 4 (not view-drop trained); n_tracks
+  3 / 6 / 7; darkness 2 / 2 / 4.
+- Reading: in sim the CNN finds the capture at K=1 in 85 % of the
+  input captures, but on real captures it is no better than n_tracks.
+  The likely cause is the render-real appearance gap (the CNN keys on
+  how rendered grains look), not topology. The numeric gate (embedding
+  local within 10 px) does not catch this.
