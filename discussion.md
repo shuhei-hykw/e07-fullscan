@@ -2873,3 +2873,23 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   vertex for review vs Xi-like only); fallback (n_tracks / logistic
   ranker + human scanning) if the CNN does not beat it on round 2.
 - Model iteration paused here.
+
+## 2026-12-11 12:07 JST Decision (user) and plan (Claude, fullscan): target = any physical vertex
+
+- User: no more real Xi events. Target for human review = any vertex or
+  star that looks like a physical reaction (alpha etc. included); remove
+  junk blobs and fake crossings. Human labels can resume if critical.
+- Consequences: the 70 eye-good stars are now on-target positives; the
+  250 eye-"bad" v6 vertex crops (junk / fake) are the real negatives.
+  The rendered pi- stars are positives, not negatives.
+- Plan:
+  1. crop_realab.py: real ROC AUC good (70) vs bad (46 in the same
+     sp_nsl set; 250 in all), window at the crop's x, y and display
+     slice for both classes; baseline = candidate size n. Run on the
+     existing models first (v3, v4, v7rev, v9).
+  2. cropnet_v10: positives = dr2_train captures (with incoming Xi-) +
+     dr_hardneg star; negatives = dr_hardneg through, stop, cross,
+     outside; no real-twin windows (--no-twin), so both classes are
+     rendered and the render look cannot be the cue. view-drop 0.5.
+  3. Freeze the metric: realab AUC (sp_nsl and all bad) and the stars;
+     specials are kept only as a side check.

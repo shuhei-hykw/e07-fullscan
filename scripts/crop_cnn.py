@@ -51,19 +51,21 @@ def anchor(meta):
 class Pairs(Dataset):
   """Items (x, y): embedded windows (y = pos) and real-twin windows."""
 
-  def __init__(self, files, pos, train, seed, view_drop=0.0):
-    self.files, self.pos, self.train = files, pos, train
+  def __init__(self, files, ys, train, seed, view_drop=0.0, twin=True):
+    self.files, self.ys, self.train = files, ys, train
+    self.twin = twin
     self.view_drop = view_drop
     self.seed = seed
     self.epoch = 0
 
   def __len__(self):
-    return 2 * len(self.files)
+    return (2 if self.twin else 1) * len(self.files)
 
   def __getitem__(self, i):
-    f, real = self.files[i // 2], i % 2
+    j, real = (i // 2, i % 2) if self.twin else (i, 0)
+    f = self.files[j]
     rng = np.random.default_rng(
-      (self.seed, self.epoch if self.train else 0, i // 2))
+      (self.seed, self.epoch if self.train else 0, j))
     meta = json.loads(f.with_suffix(".json").read_text())
     centre = anchor(meta)
     d = np.load(f)
@@ -81,7 +83,7 @@ class Pairs(Dataset):
       if rng.random() < self.view_drop:
         x = x.copy()
         x[cc.N_SLICES:] = 0.0
-    y = float(self.pos and not real)
+    y = 0.0 if real else float(self.ys[j])
     return cc.to_tensor(x), torch.tensor(y)
 
 
@@ -99,15 +101,22 @@ def kind(npz):
   return (meta.get("negative") or {}).get("kind")
 
 
-def split(root, val_v, kinds=None):
+def split(root, val_v, kinds=None, pos_kinds=(), all_pos=False):
+  """(train, val), each (files, ys): ys = 1 for captures (all_pos) and
+  for hard negatives whose kind is in pos_kinds."""
   idx = pd.read_csv(root / "index.csv")
   files = [root / f"s{s:05d}.npz" for s in idx["sample"]]
-  if kinds:
-    keep = np.array([kind(f) in kinds for f in files])
-    idx, files = idx[keep], [f for f, k in zip(files, keep) if k]
+  kk = [None if all_pos else kind(f) for f in files]
+  if kinds and not all_pos:
+    keep = np.array([k in kinds for k in kk])
+    idx = idx[keep]
+    files = [f for f, k in zip(files, keep) if k]
+    kk = [k for k, ok in zip(kk, keep) if ok]
+  ys = [1.0 if all_pos or k in pos_kinds else 0.0 for k in kk]
   is_val = idx.view_a.isin(val_v).to_numpy()
-  return ([f for f, v in zip(files, is_val) if not v],
-          [f for f, v in zip(files, is_val) if v])
+  part = [([f for f, v in zip(files, is_val) if v == w],
+           [y for y, v in zip(ys, is_val) if v == w]) for w in (0, 1)]
+  return part[0], part[1]
 
 
 def evaluate(model, loader, dev):
@@ -126,6 +135,10 @@ def main():
   ap.add_argument("--hardneg", default=None)
   ap.add_argument("--hardneg-kinds", nargs="*", default=None,
                   help="keep only these negative.kind values")
+  ap.add_argument("--pos-kinds", nargs="*", default=[],
+                  help="hard-negative kinds relabelled as positives")
+  ap.add_argument("--no-twin", action="store_true",
+                  help="drop real-twin windows (rendered vs rendered)")
   ap.add_argument("--name", default="cropnet_v1")
   ap.add_argument("--epochs", type=int, default=EPOCHS)
   ap.add_argument("--view-drop", type=float, default=0.0)
@@ -136,13 +149,15 @@ def main():
   roots = [CROPS / args.set] + ([CROPS / args.hardneg] if args.hardneg
                                  else [])
   val_v = val_views(roots)
-  tr, va = split(roots[0], val_v)
-  sets = [Pairs(tr, True, True, SEED, args.view_drop)]
-  vsets = [Pairs(va, True, False, SEED)]
+  tw = not args.no_twin
+  tr, va = split(roots[0], val_v, all_pos=True)
+  sets = [Pairs(*tr, True, SEED, args.view_drop, tw)]
+  vsets = [Pairs(*va, False, SEED, twin=tw)]
   if args.hardneg:
-    htr, hva = split(roots[1], val_v, args.hardneg_kinds)
-    sets.append(Pairs(htr, False, True, SEED + 1, args.view_drop))
-    vsets.append(Pairs(hva, False, False, SEED + 1))
+    htr, hva = split(roots[1], val_v, args.hardneg_kinds,
+                     tuple(args.pos_kinds))
+    sets.append(Pairs(*htr, True, SEED + 1, args.view_drop, tw))
+    vsets.append(Pairs(*hva, False, SEED + 1, twin=tw))
   train = torch.utils.data.ConcatDataset(sets)
   val = torch.utils.data.ConcatDataset(vsets)
   dl = DataLoader(train, BATCH, shuffle=True, num_workers=WORKERS,
