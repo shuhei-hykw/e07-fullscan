@@ -131,7 +131,8 @@ def evaluate(model, loader, dev):
 
 def main():
   ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-  ap.add_argument("--set", default="crops_v26_train")
+  ap.add_argument("--set", default="crops_v26_train",
+                  help="capture set (positives); \"\" for none")
   ap.add_argument("--hardneg", default=None)
   ap.add_argument("--hardneg-kinds", nargs="*", default=None,
                   help="keep only these negative.kind values")
@@ -139,6 +140,10 @@ def main():
                   help="hard-negative kinds relabelled as positives")
   ap.add_argument("--no-twin", action="store_true",
                   help="drop real-twin windows (rendered vs rendered)")
+  ap.add_argument("--pos", nargs="*", default=[],
+                  help="extra positive sets (e.g. crops_v27/prong3)")
+  ap.add_argument("--neg", nargs="*", default=[],
+                  help="extra negative sets (e.g. crops_v27/layer)")
   ap.add_argument("--name", default="cropnet_v1")
   ap.add_argument("--epochs", type=int, default=EPOCHS)
   ap.add_argument("--view-drop", type=float, default=0.0)
@@ -146,15 +151,24 @@ def main():
   OUT.mkdir(parents=True, exist_ok=True)
   torch.manual_seed(SEED)
   dev = torch.device("cuda")
-  roots = [CROPS / args.set] + ([CROPS / args.hardneg] if args.hardneg
-                                 else [])
+  roots = ([CROPS / args.set] if args.set else []) + \
+    ([CROPS / args.hardneg] if args.hardneg else []) + \
+    [CROPS / r for r in args.pos + args.neg]
   val_v = val_views(roots)
   tw = not args.no_twin
-  tr, va = split(roots[0], val_v, all_pos=True)
-  sets = [Pairs(*tr, True, SEED, args.view_drop, tw)]
-  vsets = [Pairs(*va, False, SEED, twin=tw)]
+  sets, vsets = [], []
+  if args.set:
+    tr, va = split(CROPS / args.set, val_v, all_pos=True)
+    sets.append(Pairs(*tr, True, SEED, args.view_drop, tw))
+    vsets.append(Pairs(*va, False, SEED, twin=tw))
+  for i, (r, y) in enumerate([(r, 1.0) for r in args.pos]
+                             + [(r, 0.0) for r in args.neg]):
+    tr, va = split(CROPS / r, val_v, all_pos=True)
+    tr, va = (tr[0], [y] * len(tr[0])), (va[0], [y] * len(va[0]))
+    sets.append(Pairs(*tr, True, SEED + 2 + i, args.view_drop, tw))
+    vsets.append(Pairs(*va, False, SEED + 2 + i, twin=tw))
   if args.hardneg:
-    htr, hva = split(roots[1], val_v, args.hardneg_kinds,
+    htr, hva = split(CROPS / args.hardneg, val_v, args.hardneg_kinds,
                      tuple(args.pos_kinds))
     sets.append(Pairs(*htr, True, SEED + 1, args.view_drop, tw))
     vsets.append(Pairs(*hva, False, SEED + 1, twin=tw))

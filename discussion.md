@@ -2893,3 +2893,20 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
      rendered and the render look cannot be the cue. view-drop 0.5.
   3. Freeze the metric: realab AUC (sp_nsl and all bad) and the stars;
      specials are kept only as a side check.
+
+## 2026-12-11 13:37 JST Result (Claude, fullscan): real good-vs-bad check; CNNs track candidate size
+
+- crop_realab ROC AUC, good 70 vs bad (46 same set / 250 all):
+  v3 .13/.05, v4 .20/.12, v7rev .27/.21, v9 .12/.02,
+  v10 (rendered vs rendered, no twin) .12/.03; candidate size n
+  .12/.02. v10 also fails stars (K16 .00) and specials (1/2/3).
+- cnn vs log n correlation .53-.79. All goods have n < 20; within
+  n < 20 (70 good vs 21 bad) cnn AUC .23-.33, still inverted.
+  Logistic CV AUC: n alone .963, n + cnn .968.
+- Reading: every CNN is an "amount of stuff in the window" detector;
+  real junk blobs are never in training, so they score high. The eval
+  set is selection-biased (bad drawn from large-n candidates).
+- Asked Fable (round 8): how to bring real junk into training without
+  a "real = negative" leak, whether to cut blobs with simple features
+  first, whether v11 on crops_v27 is worth it, whether human labels
+  are critical.
