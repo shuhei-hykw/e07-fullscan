@@ -2970,3 +2970,19 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
 - Reading: removing the amount cue leaves no useful CNN signal on real
   data. Asked Fable (round 9) whether to stop the CNN line and deliver
   review_score + human review, measured with relabelled round 2.
+
+## 2026-12-11 17:46 JST Discussion (Fable round 9): stop the CNN line
+
+- Agreed: CNN off the main line; deliverable = review_score top +
+  human review. v11 .34 vs review_score .40 on 35 stars is ~2 stars,
+  so the claim is only "the CNN adds nothing".
+- Check done: MAD is not zero on real windows (median ~200, MAD 10-14,
+  std 16-22), so the robust normalisation is not broken.
+- Round 2 is drawn from L = the same frozen logistic (scores_full =
+  review_score) rank bins 0-100 / 100-1000 / 1000-5000 plus random, so
+  relabelling it measures the precision of the current top, stratified.
+- If the CNN is ever resumed: first a small-sample overfit check, then
+  track-level features (prong count, angles, closest approach) in the
+  logistic instead.
+- Questions for the user: crops per day (K), acceptable miss rate,
+  goal (search vs efficiency measurement), the 4-grade definition.
