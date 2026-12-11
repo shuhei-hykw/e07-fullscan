@@ -6,6 +6,9 @@ a two-view pair, aligned so that the same window coordinates are the
 same point (B(col, row, k + dk) = A(col + dx, row + dy, k)). The
 network sees the 2 x N_SLICES slices as channels.
 """
+import json
+from pathlib import Path
+
 import numpy as np
 import torch
 from torch import nn
@@ -20,13 +23,36 @@ DROPOUT = 0.3
 EPS = 1.0
 
 
+ROBUST = False          # set by load_model / crop_cnn --robust
+MAD_TO_SIGMA = 1.4826
+
+
 def normalise(win):
   """(2, N_SLICES, WIN_PX, WIN_PX) uint8 -> float32 channels, per view
-  zero mean and unit spread."""
+  zero centre and unit spread: mean / std, or median / MAD when ROBUST
+  (a dark blob then does not squash the tracks)."""
   x = win.astype(np.float32)
-  m = x.mean(axis=(1, 2, 3), keepdims=True)
-  s = x.std(axis=(1, 2, 3), keepdims=True)
+  if ROBUST:
+    m = np.median(x, axis=(1, 2, 3), keepdims=True)
+    s = MAD_TO_SIGMA * np.median(np.abs(x - m), axis=(1, 2, 3),
+                                 keepdims=True)
+  else:
+    m = x.mean(axis=(1, 2, 3), keepdims=True)
+    s = x.std(axis=(1, 2, 3), keepdims=True)
   return ((x - m) / (s + EPS)).reshape(N_CH, WIN_PX, WIN_PX)
+
+
+def load_model(pt, dev):
+  """CropNet from <name>.pt; its sidecar <name>.json (if any) sets
+  ROBUST for normalise."""
+  global ROBUST
+  meta = Path(pt).with_suffix(".json")
+  ROBUST = bool(json.loads(meta.read_text()).get("robust")) \
+    if meta.exists() else False
+  model = CropNet().to(dev)
+  model.load_state_dict(torch.load(pt))
+  model.eval()
+  return model
 
 
 def cut(stack, col, row, k):

@@ -63,8 +63,7 @@ def main():
   args = ap.parse_args()
   d = load_labels()
   dev = torch.device("cuda")
-  model = cc.CropNet().to(dev)
-  model.load_state_dict(torch.load(OUT / f"{args.name}.pt"))
+  model = cc.load_model(OUT / f"{args.name}.pt", dev)
   model.eval()
   d["cnn"] = np.nan
   groups = {v: g for v, g in d.groupby("view")}

@@ -63,8 +63,7 @@ def main():
                   "the full-scan training stacks; 0: as stored)")
   args = ap.parse_args()
   dev = torch.device("cuda")
-  model = cc.CropNet().to(dev)
-  model.load_state_dict(torch.load(OUT / f"{args.name}.pt"))
+  model = cc.load_model(OUT / f"{args.name}.pt", dev)
   model.eval()
   d = candidates()
   lines = [f"{args.name} on the specials (one view, other view zeroed, "

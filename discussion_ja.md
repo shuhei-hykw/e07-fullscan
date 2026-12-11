@@ -2509,3 +2509,18 @@ e07-g4-hypernuclei の依頼。B'（cell 6、12 並列）→ `results/sim_eval/v
   組み合わせても、勾配ブースティングを誤差以上には上回らない。
 - 一段目は review_score（L）で固定する。残る未知は、その上位の地点のうちゴミ・見かけの交差がどれだけあるか、と何かがそれを上回るか。これには目視ラベルが要る。
 - 利用者への提案: ラウンド 2 の 300 枚（描画済み、L の上位の区間 + 無作為）を新しい目標の等級で付け直す。0 ゴミ・何もない、1 見かけの交差または 1 本だけ、2 物理的な頂点（キンク・2 本・星・捕獲）、3 不明。
+
+## 2026-12-11 16:51 JST 計画（Claude、fullscan）: crops_v27 で cropnet_v11
+
+- 濃さの検査（Fable 8 回目）。v27 の各組 150 個で、窓の中で描画が暗くした量を比べた。
+  - 正例対負例の ROC AUC は .71。
+  - 中央値は、正例が capture 1.2e6、prong3/star 4.9e5、prong2 1.1e5、kink 3.4e4。負例が through 2.8e4、cross 5.6e4、layer 6.9e4、outside 2.2e5、stop 2.7e5。
+  - このまま学習すると、また「物の量」を覚える。
+- crop_cnn.py に 2 つの選択肢を足した。
+  - --ink-balance: 両クラスの log 濃さの分布をそろえて抜き出す（20 分位の区間。濃さは results/crop_cnn/ink/ に保存）。
+  - --robust: 中央値と MAD で正規化する。設定は <name>.json に保存し、評価スクリプトはすべて crop_common.load_model で読む。
+- v11 の構成:
+  - 正例: capture、prong3、kink、prong2、star、pidecay。
+  - 負例: layer、cross、through、stop、outside。
+  - 設定: --no-twin --ink-balance --robust --view-drop 0.5。51 スライスの切り出し。
+- 評価は realab、星、特殊事象、simsingle と一段目の方式で行う。重みはまだ合成の val AUC で選ぶ（実データの開発用指標での選択は後で）。

@@ -24,7 +24,9 @@ import numpy as np
 import pandas as pd
 import torch
 from sklearn.metrics import roc_auc_score
-from torch.utils.data import DataLoader, Dataset
+from multiprocessing import Pool
+
+from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
 
 import crop_common as cc
 
@@ -40,6 +42,8 @@ LR = 1e-3
 WEIGHT_DECAY = 1e-4
 WORKERS = 8
 SEED = 20261210
+INK_BINS = 20
+INK_PROCS = 12
 
 
 def anchor(meta):
@@ -119,6 +123,54 @@ def split(root, val_v, kinds=None, pos_kinds=(), all_pos=False):
   return part[0], part[1]
 
 
+def ink_one(f):
+  """Rendered darkening (real - emb, view A) in the window at the
+  anchor: the amount of added signal."""
+  meta = json.loads(f.with_suffix(".json").read_text())
+  v = anchor(meta)
+  d = np.load(f)
+  c, r, k = (int(round(v[q])) for q in ("col", "row", "slice"))
+  h, hk = cc.HALF_PX, cc.N_SLICES // 2
+  sl = np.s_[max(k - hk, 0):k + hk + 1, max(r - h, 0):r + h,
+             max(c - h, 0):c + h]
+  diff = d["real_a"][sl].astype(np.float32) - d["emb_a"][sl]
+  return float(np.clip(diff, 0, None).sum())
+
+
+def ink(files):
+  """Ink of every file, cached per set under OUT/ink/."""
+  root = files[0].parent
+  cache = OUT / "ink" / (str(root.relative_to(CROPS)).replace("/", "__")
+                         + ".csv")
+  if cache.exists():
+    t = pd.read_csv(cache).set_index("file").ink
+  else:
+    allf = sorted(root.glob("s*.npz"))
+    with Pool(INK_PROCS) as pool:
+      vals = pool.map(ink_one, allf, chunksize=16)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame({"file": [f.name for f in allf], "ink": vals}).to_csv(
+      cache, index=False)
+    t = pd.Series(vals, index=[f.name for f in allf])
+  return np.array([t[f.name] for f in files])
+
+
+def balance_weights(sets):
+  """Per-item weights so that positives and negatives have the same
+  log-ink distribution (INK_BINS quantile bins, equal class mass)."""
+  ys = np.concatenate([np.asarray(s.ys, float) for s in sets])
+  lk = np.log1p(np.concatenate([ink(s.files) for s in sets]))
+  edges = np.quantile(lk, np.linspace(0, 1, INK_BINS + 1)[1:-1])
+  b = np.digitize(lk, edges)
+  w = np.zeros_like(lk)
+  for i in range(INK_BINS):
+    for y in (0.0, 1.0):
+      m = (b == i) & (ys == y)
+      if m.any() and ((b == i) & (ys != y)).any():
+        w[m] = 1.0 / m.sum()
+  return w
+
+
 def evaluate(model, loader, dev):
   model.eval()
   ys, ss = [], []
@@ -144,6 +196,11 @@ def main():
                   help="extra positive sets (e.g. crops_v27/prong3)")
   ap.add_argument("--neg", nargs="*", default=[],
                   help="extra negative sets (e.g. crops_v27/layer)")
+  ap.add_argument("--robust", action="store_true",
+                  help="median / MAD normalisation (saved in <name>.json)")
+  ap.add_argument("--ink-balance", action="store_true",
+                  help="sample so both classes share the ink distribution"
+                  " (needs --no-twin)")
   ap.add_argument("--name", default="cropnet_v1")
   ap.add_argument("--epochs", type=int, default=EPOCHS)
   ap.add_argument("--view-drop", type=float, default=0.0)
@@ -174,8 +231,19 @@ def main():
     vsets.append(Pairs(*hva, False, SEED + 1, twin=tw))
   train = torch.utils.data.ConcatDataset(sets)
   val = torch.utils.data.ConcatDataset(vsets)
-  dl = DataLoader(train, BATCH, shuffle=True, num_workers=WORKERS,
-                  drop_last=True, persistent_workers=False)
+  cc.ROBUST = args.robust
+  (OUT / f"{args.name}.json").write_text(json.dumps(vars(args)) + "\n")
+  if args.ink_balance:
+    assert args.no_twin, "--ink-balance needs --no-twin"
+    w = balance_weights(sets)
+    sampler = WeightedRandomSampler(torch.tensor(w), len(train),
+                                    generator=torch.Generator().manual_seed(
+                                      SEED))
+    dl = DataLoader(train, BATCH, sampler=sampler, num_workers=WORKERS,
+                    drop_last=True)
+  else:
+    dl = DataLoader(train, BATCH, shuffle=True, num_workers=WORKERS,
+                    drop_last=True, persistent_workers=False)
   vl = DataLoader(val, BATCH, num_workers=WORKERS)
   model = cc.CropNet().to(dev)
   opt = torch.optim.AdamW(model.parameters(), LR, weight_decay=WEIGHT_DECAY)

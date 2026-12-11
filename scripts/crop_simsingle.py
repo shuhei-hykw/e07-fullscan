@@ -41,8 +41,7 @@ def main():
   args = ap.parse_args()
   orc.B_TOP = ce.B_TOP
   dev = torch.device("cuda")
-  model = cc.CropNet().to(dev)
-  model.load_state_dict(torch.load(ce.OUT / f"{args.name}.pt"))
+  model = cc.load_model(ce.OUT / f"{args.name}.pt", dev)
   model.eval()
   rng = np.random.default_rng(SEED)
   blank = np.zeros((cc.N_SLICES, cc.WIN_PX, cc.WIN_PX), np.uint8)

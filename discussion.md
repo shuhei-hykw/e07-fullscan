@@ -2939,3 +2939,21 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   random) with categories for the new target: 0 junk / nothing,
   1 fake crossing or a single track, 2 physical vertex (kink, 2 prongs,
   star, capture), 3 unclear.
+
+## 2026-12-11 16:51 JST Plan (Claude, fullscan): cropnet_v11 on crops_v27
+
+- Ink check (Fable round 8): rendered darkening in the window, 150
+  samples per v27 set: positives vs negatives ROC AUC .71 (capture
+  median 1.2e6, prong3/star 4.9e5, prong2 1.1e5, kink 3.4e4; negatives
+  through 2.8e4, cross 5.6e4, layer 6.9e4, outside 2.2e5, stop 2.7e5).
+  Training as is would again learn "amount of stuff".
+- crop_cnn.py: --ink-balance (WeightedRandomSampler so both classes
+  share the log-ink distribution, 20 quantile bins; ink cached under
+  results/crop_cnn/ink/), --robust (median / MAD normalisation, saved
+  in the <name>.json sidecar; crop_common.load_model reads it in every
+  eval script).
+- v11: positives capture, prong3, kink, prong2, star, pidecay;
+  negatives layer, cross, through, stop, outside; --no-twin
+  --ink-balance --robust --view-drop 0.5; 51-slice patches. Evaluated
+  with realab, stars, specials, simsingle, and the stage-1 protocol.
+  Weights are still chosen on sim val AUC (real dev selection later).

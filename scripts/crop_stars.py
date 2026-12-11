@@ -142,8 +142,7 @@ def main():
   d = d[d.groupby("view").pf.rank(ascending=False, method="first")
         <= K_IN].reset_index(drop=True)
   dev = torch.device("cuda")
-  model = cc.CropNet().to(dev)
-  model.load_state_dict(torch.load(OUT / f"{args.name}.pt"))
+  model = cc.load_model(OUT / f"{args.name}.pt", dev)
   model.eval()
   d["cnn"], d["other_ok"] = np.nan, False
   jobs = [(v, g[["vx_px", "vy_px", "z_mean"]].to_numpy())
