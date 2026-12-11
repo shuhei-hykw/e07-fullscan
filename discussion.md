@@ -2910,3 +2910,32 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   a "real = negative" leak, whether to cut blobs with simple features
   first, whether v11 on crops_v27 is worth it, whether human labels
   are critical.
+
+## 2026-12-11 13:40 JST Result (Fable round 8 + Claude): stage 1 without CNN; labels needed
+
+- Fable round 8: the good-vs-bad set measures candidate origin (n alone
+  gives .96). New main metric: recall of the 70 eye-good stars when
+  only the top 1 % / 5 % of ALL candidates of their views are kept
+  (unlabelled = mostly negative, no new labels). Two stages: cut blobs
+  with simple features first; real blobs enter CNN training only as
+  BACKGROUND under rendered positives and negatives, never as
+  negatives; normalise with median/MAD; select CNN weights on a real
+  dev metric. Human labels: once, ~200, after stage 1 is frozen.
+- stage1_eval.py (67 views, 103k candidates, 1539/view; 60/70 stars
+  have a matching candidate, so the ceiling is .86). Hold half (35
+  stars), recall in top 1 % / 5 % / 20 %:
+  darkness .11/.29/.57, n_tracks .14/.60/.77, review_score (frozen
+  logistic L) .40/.60/.77, blob size .06/.34/.40, n_match .31/.40/.49,
+  logistic (dev-fitted) .31/.57/.86, gboost .40/.60/.83. 90 % bootstrap
+  intervals are about +-.13. The learned rankers do not beat the
+  existing review_score on hold.
+- CNN on top (present-first top 256, hold views, K 4/16/64):
+  review_score .06/.26/.40, gboost .14/.26/.46; v7rev cnn .17/.34/.43,
+  v10 cnn .00/.00/.17; combos do not beat gboost beyond noise.
+- Freeze stage 1 = review_score (L). The remaining unknown is the
+  precision of its top sites (share of junk / fake crossings) and
+  whether anything beats it; this needs eye labels. Proposal to the
+  user: relabel the 300 round-2 crops (already rendered, L top bins +
+  random) with categories for the new target: 0 junk / nothing,
+  1 fake crossing or a single track, 2 physical vertex (kink, 2 prongs,
+  star, capture), 3 unclear.
