@@ -2957,3 +2957,16 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   --ink-balance --robust --view-drop 0.5; 51-slice patches. Evaluated
   with realab, stars, specials, simsingle, and the stage-1 protocol.
   Weights are still chosen on sim val AUC (real dev selection later).
+
+## 2026-12-11 17:45 JST Result (Claude, fullscan): cropnet_v11 (crops_v27, ink-balanced)
+
+- Sim val AUC .71 (earlier models .96-.99): with ink matched, the CNN
+  learns little topology even on sim.
+- Real good vs bad: .42 / .38; corr with log n -.02 (no longer an
+  amount detector), within n < 20 AUC .46 (no signal).
+- Stars (present-first top 256, hold views, K 4/16/64): review_score
+  .06/.26/.40, v11 .00/.14/.34. Specials 0/0/3. Sim specials protocol
+  .40/.60/.70.
+- Reading: removing the amount cue leaves no useful CNN signal on real
+  data. Asked Fable (round 9) whether to stop the CNN line and deliver
+  review_score + human review, measured with relabelled round 2.
