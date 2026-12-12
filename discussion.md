@@ -3025,3 +3025,22 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   54 % within 3, 79 % within 6 (upper bound: junk can be darkest).
 - Grading rule agreed with the user: when unsure between a vertex and
   not, grade 2 with "?" in the note; 3 only when truly undecidable.
+
+## 2026-12-12 16:41 JST Plan (Claude, fullscan): line detection with the true pixel scale
+
+- User asks whether the line (track) detection itself is right, and to
+  proceed with Fable and the simulation session. Known: cross-view
+  reproduction (segment_repro, 8 views, 2 px) A 54 % (control 24 %),
+  B' 15 % (2 %); fake B' lines are born in stage 1. The code still
+  assumes 0.29 um/px (true 0.507): graphdet E07_Z_SCALE = 3.8/0.29 =
+  13.1 (should be 3.8/0.507 = 7.5), MATLAB distance constants in px were
+  tuned for 0.29 um/px sims, vertex _EPS_PX 25 px = 7.3 um at 0.29 but
+  12.7 um at 0.507. Method A Hough constants are px and were tuned on
+  real images.
+- Step 1: segment_repro extract/score with --z-scale (B' only, the same
+  VX/VY 21-23 block), outputs under results/segment_eval_z<scale>/,
+  for z_scale 7.5 and, if Fable agrees, px constants rescaled by
+  0.29/0.507. Compare with the 0.29 baseline (scores.txt).
+- Consulting Fable (which constants to rescale, metric) and the peer
+  (pixel size used in the sims that tuned the MATLAB constants; whether
+  a 0.507 sim with track truth can score lines directly).
