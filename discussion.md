@@ -3141,3 +3141,17 @@ greedy one-to-one links; x, y axis by PCA, slice by a linear fit).
 Free union-find percolated (one group = 78 % of segments), hence the
 one-to-one chains. Running 110 events, settings base, xy1.75, A, A3d
 (B' polylines cached), output results/twoview_recall/.
+
+## 2026-12-12 22:07 JST Result (Claude, fullscan): A and A3d on the twoview v26 yardstick
+
+110 events, 863 signal tracks (3 px / 2 slices / 15 deg; control +80 px):
+rec (ctl, net): A .321 (.149, .17); A3d .331 (.132, .20); B' base .260
+(.018, .24); xy1.75 .236 (.014, .22). best >= .5: .25 / .25 / .23 / .18.
+Short heavy prongs (< 20 um, hits .96): net A .23, A3d .25, base .25.
+Dip >= 30 deg: A / A3d ~.01 (per-slice Hough cannot see steep tracks),
+base .16 / .08. A3d cuts fragments 5.2 -> 2.0 but not recall.
+Reading: no line stage covers more than ~a quarter of the signal
+tracks net of chance, although the hits hold 96 % of the heavy short
+prongs. Short prongs (< 20 um, a few 6 px cells) may be beyond any
+line finder; vertex finding for them may need a non-line route
+(darkness / blob, as review_score already leans on).
