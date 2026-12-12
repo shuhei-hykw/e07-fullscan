@@ -50,7 +50,8 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 from fullscan_bprime import VIEWS  # noqa: E402
 
-OUT = REPO / "results/segment_eval"
+BASE_OUT = REPO / "results/segment_eval"
+OUT = BASE_OUT          # --out overrides (e.g. a z-scale variant)
 # The export noise classifier is trained on these views' labels, so
 # their hits are not independent of it: left out of the scores.
 LABELS = REPO / "results/manual_labels"
@@ -96,6 +97,32 @@ def view_paths(vx, vy):
   return out
 
 
+def run_bprime(x, args, shift=0.0):
+  """Stages 1 and 2 on hits x (pixel x, pixel y, slice; export origin).
+
+  --xy-scale s multiplies x, y by s first, so the px constants (tuned
+  on 0.29 um/px simulations) act on the true 0.507 um/px images as on
+  the simulation when s = 0.507 / 0.29; the hit-spacing group follows
+  the scaled cell and the sub-region grid grows to cover the view.
+  shift moves the grid by that many scaled px. Results come back in
+  the original pixel frame."""
+  from module.graphdet import (E07_Z_SCALE, MATLAB_CONFIG,
+                               integrate_smallregions)
+  from module.graphdet.detectlseg import (N_REGIONS, REGION_PX,
+                                          detect_lseg_view)
+  s = args.xy_scale
+  cfg = replace(MATLAB_CONFIG.for_spacing(CELL_PX * s),
+                z_scale=args.z_scale or E07_Z_SCALE)
+  k = np.array([s, s, 1.0])
+  sh = np.array([shift, shift, 0.0])
+  y = x * k + sh
+  n_reg = max(N_REGIONS, int(np.ceil(y[:, :2].max() / REGION_PX)) + 1)
+  seg, _ = detect_lseg_view(y, cfg=cfg, workers=WORKERS, n_regions=n_reg)
+  polys = integrate_smallregions(y, seg, cfg)
+  seg = (np.asarray(seg) - sh[None, :, None]) / k[None, :, None]
+  return seg, [(q - sh) / k for q in polys]
+
+
 def extract(args):
   import rank_specials as rs
   from module.graphdet import (E07_Z_SCALE, MATLAB_CONFIG,
@@ -106,8 +133,8 @@ def extract(args):
 
   OUT.mkdir(parents=True, exist_ok=True)
   clf = train_classifier(*build_training_set(REPO / "results/manual_labels"))
-  cfg = replace(MATLAB_CONFIG.for_spacing(float(CELL_PX)),
-                z_scale=E07_Z_SCALE)
+  print(f"B' z_scale {args.z_scale or E07_Z_SCALE:.2f}, xy scale "
+        f"{args.xy_scale}, out {OUT}", flush=True)
   for (x, y), path in sorted(view_paths(args.vx, args.vy).items()):
     fb = OUT / f"{path.stem}_bprime.npz"
     fa = OUT / f"{path.stem}_A.parquet"
@@ -116,13 +143,15 @@ def extract(args):
       pl = export_hits_grid(path, cell=CELL_PX, denoise_method="classifier",
                             classifier=clf)
       hits = pl[:, :3]
-      seg, _ = detect_lseg_view(hits, cfg=cfg, workers=WORKERS)
-      polys = integrate_smallregions(hits, seg, cfg)
+      seg, polys = run_bprime(hits, args)
       lens = np.array([len(p) for p in polys], int)
       np.savez_compressed(
         fb, poly_xyz=np.concatenate(polys) if polys else np.zeros((0, 3)),
         poly_len=lens, lseg=np.asarray(seg), n_hits=len(hits))
     t1 = time.time()
+    base_a = BASE_OUT / fa.name
+    if not fa.exists() and OUT != BASE_OUT and base_a.exists():
+      fa.symlink_to(base_a)       # method A does not use z_scale
     if not fa.exists():
       rs.tracks_of(path).drop(columns=["view_id"]).to_parquet(fa)
     print(f"{path.stem}: B' {t1 - t0:.0f} s, A {time.time() - t1:.0f} s",
@@ -414,6 +443,8 @@ def load_hits(path):
   from module.matlab_export import _ORIGIN_OFFSET, export_hits_grid
   from module.track_classifier import build_training_set, train_classifier
   f = OUT / f"{path.stem}_hits.npy"
+  if not f.exists() and (BASE_OUT / f.name).exists():
+    f = BASE_OUT / f.name         # hits do not depend on the B' settings
   if not f.exists():
     clf = train_classifier(*build_training_set(LABELS))
     pl = export_hits_grid(path, cell=CELL_PX, denoise_method="classifier",
@@ -550,25 +581,16 @@ def gridshift(args):
   moved by GRID_SHIFT_PX in x and y, and score how much of the original
   output the shifted run reproduces (same image, only the grid moved).
   Only the part away from both grids' edges is scored."""
-  from module.graphdet import (E07_Z_SCALE, MATLAB_CONFIG,
-                               integrate_smallregions)
-  from module.graphdet.detectlseg import (N_REGIONS, REGION_PX,
-                                          detect_lseg_view)
+  from module.graphdet.detectlseg import N_REGIONS, REGION_PX
   from module.matlab_export import _ORIGIN_OFFSET
 
   paths = view_paths(args.vx, args.vy)
   k = tuple(args.pair[:2])
   path = paths[k]
-  cfg = replace(MATLAB_CONFIG.for_spacing(float(CELL_PX)),
-                z_scale=E07_Z_SCALE)
   f = OUT / f"{path.stem}_gridshift.npz"
   if not f.exists():
     x = load_hits(path) + _ORIGIN_OFFSET
-    sh = np.array([GRID_SHIFT_PX, GRID_SHIFT_PX, 0.0])
-    seg, _ = detect_lseg_view(x + sh, cfg=cfg, workers=WORKERS)
-    polys = integrate_smallregions(x + sh, seg, cfg)
-    seg = seg - sh[None, :, None]
-    polys = [q - sh for q in polys]
+    seg, polys = run_bprime(x, args, GRID_SHIFT_PX)
     np.savez_compressed(
       f, poly_xyz=np.concatenate(polys), poly_len=[len(q) for q in polys],
       lseg=seg)
@@ -689,7 +711,17 @@ def main():
   ap.add_argument("--r-px", type=float, default=MATCH_PX[1])
   ap.add_argument("--vx", type=int, nargs=2, default=(21, 23))
   ap.add_argument("--vy", type=int, nargs=2, default=(21, 23))
+  ap.add_argument("--z-scale", type=float, default=None,
+                  help="B' z_scale (default E07_Z_SCALE = 3.8 / 0.29)")
+  ap.add_argument("--xy-scale", type=float, default=1.0,
+                  help="B' hit x, y scale (0.507 / 0.29 = 1.75 matches "
+                  "the simulation the px constants were tuned on)")
+  ap.add_argument("--out", type=Path, default=None,
+                  help="output directory (default results/segment_eval)")
   args = ap.parse_args()
+  global OUT
+  if args.out:
+    OUT = args.out if args.out.is_absolute() else REPO / args.out
   {"extract": extract, "score": score, "figure": figure,
    "stages": stages, "gridshift": gridshift,
    "consensus": consensus}[args.step](args)

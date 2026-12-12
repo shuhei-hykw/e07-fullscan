@@ -3044,3 +3044,30 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
 - Consulting Fable (which constants to rescale, metric) and the peer
   (pixel size used in the sims that tuned the MATLAB constants; whether
   a 0.507 sim with track truth can score lines directly).
+
+## 2026-12-12 16:44 JST Advice (Fable + peer) and runs: B' scale
+
+- Fable: z_scale alone is not enough; graphdet sees only hit coordinates,
+  so scaling hit x, y by 0.507/0.29 = 1.75 (z_scale 13.1 kept) is the
+  physically matched setting, equivalent to all px constants x0.57
+  (no image resampling). Real hit spacing is 6 px x 0.507 = 3.0 um =
+  10.5 sim px against the 3 px tuning. Cross-view reproduction is only a
+  necessary condition (pile-up grains reproduce, and a stable bridging
+  line reproduces too); grid-shift reproduction (41-48 %) bounds it.
+  Compare A by (repro - control)/(1 - control): A 43 %, B' 13 %. A
+  should be scored per merged 3D segment (duplicates inflate it).
+  Order: (1) grid-shift on one view for current / z 7.5 / xy 1.75;
+  (2) smaller CELL_PX; (3) embedded-truth recall at 0.507; (4) A
+  merged, 24-pair rerun of the winner.
+- Peer: the MATLAB constants come from e07/matlab simdata8 (0.29 um/px,
+  3 um slices per the distfun1.m comment; not checkable in code).
+  twoview v26 truth.json tracks[].polyline gives signal-track truth at
+  0.507 um/px (z = slice x 4.0 um), so recall is measurable but not
+  purity (background is real). Fully synthetic views with background
+  truth exist only at 0.289 um/px (v20-v24); a 0.507 render is
+  possible on request. zfix (z 3.8/0.507) lost on capture scoring
+  earlier (71 -> 64 % at 12 um), a different yardstick.
+- segment_repro.py: run_bprime() with --xy-scale, --z-scale, --out
+  (hits cache shared). Running: 9-view extract+score with z 7.5;
+  grid-shift on VX21 VY22 for z 4.0, xy 1.75, xy 1.75 + z 7.5
+  (baseline: poly 45 % at 2 px).
