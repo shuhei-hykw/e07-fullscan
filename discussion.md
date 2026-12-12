@@ -3071,3 +3071,19 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   (hits cache shared). Running: 9-view extract+score with z 7.5;
   grid-shift on VX21 VY22 for z 4.0, xy 1.75, xy 1.75 + z 7.5
   (baseline: poly 45 % at 2 px).
+
+## 2026-12-12 18:27 JST Result (Claude, fullscan): B' scale scan
+
+Grid-shift reproduction of B' polylines (VX21 VY22, 64 scaled px, 2 px,
+length): current (z 13.1) 45.1 %; z 4.0 45.1 %; xy 1.75 53.0 %;
+xy 1.75 + z 7.5 52.7 %; xy 1.75 + cell 3 px 49.9 %.
+Cross-view (8 views, 24 pairs, 2 px, segments >= 50 % reproduced,
+control): current 14.7 % (2.2 %); z 7.5 14.6 %; xy 1.75 18.9 % (3.3 %),
+>= 100 um 47.2 % (was 24.2 %). xy 1.75 splits into 68.7 k polylines
+per view (was 30.1 k) at the same total length 1.06 m.
+Reading: z_scale does not matter; the matched xy scale helps but
+stays far below Fable's 60 % grid-shift bar, and a finer cell does not
+help, so the fake lines are structural in stage 1, not a scale bug.
+Next: ask Fable whether to (a) score signal-track recall on the
+twoview v26 truth (peer) for current vs xy 1.75, (b) A merged-segment
+rescoring, or (c) redesign stage 1.
