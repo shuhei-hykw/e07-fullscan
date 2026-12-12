@@ -5,7 +5,9 @@ the 50 um box), so tracks far above or below do not cross the vertex
 in projection. The candidate slice is the display view's slice nearest
 to the detected z (key.csv z_mm; stage z is absolute, so it carries
 over to the neighbouring display view). The bottom grid shows every
-slice; the slab slices are framed.
+slice; the slab slices are framed. Landscape layout for a monitor
+(HEIGHT tall): the two projections stacked on the left, the slice grid
+(COLS columns) on the right.
 
   python scripts/label_round2_thin.py OUTDIR [ID ...]
 """
@@ -22,9 +24,9 @@ import label_round2 as lr  # noqa: E402
 
 KEY = lr.OUT / "key.csv"
 HALF_SLAB = 3
-WIDTH = 1200
-COLS = 8
-TILE = WIDTH // COLS
+HEIGHT = 1080
+PANEL = HEIGHT // 2
+COLS = 10
 GAP = 2
 FRAME = 4
 JPEG_QUALITY = 90
@@ -55,26 +57,24 @@ def sheet(stack, z, row):
   q = p + crop_px * lr.CONTEXT_SCALE
   cv2.rectangle(c, (p, p), (q, q), WHITE, 1)
   mip = lr._grey(np.fmin.reduce(det[a:b]), lo, hi, lr.UPSCALE)
-  mip = cv2.resize(mip, (c.shape[1], c.shape[0]),
-                   interpolation=cv2.INTER_NEAREST)
-  top = np.hstack([c, mip])
-  top = cv2.resize(top, (WIDTH, round(top.shape[0] * WIDTH
-                                      / top.shape[1])),
-                   interpolation=cv2.INTER_AREA)
-  label(top, f"s{a:02d}-s{b - 1:02d}", 0, 0)
+  left = np.vstack([cv2.resize(im, (PANEL, PANEL),
+                               interpolation=cv2.INTER_AREA)
+                    for im in (c, mip)])
+  label(left, f"s{a:02d}-s{b - 1:02d}", 0, 0)
   rows = -(-len(det) // COLS)
-  grid = np.full((rows * TILE, WIDTH), WHITE, np.uint8)
+  tile = HEIGHT // rows
+  grid = np.full((HEIGHT, COLS * tile), WHITE, np.uint8)
   for i, d in enumerate(det):
-    t = cv2.resize(lr._grey(d, lo, hi, 1), (TILE - GAP, TILE - GAP),
+    t = cv2.resize(lr._grey(d, lo, hi, 1), (tile - GAP, tile - GAP),
                    interpolation=cv2.INTER_AREA)
-    y, x = (i // COLS) * TILE, (i % COLS) * TILE
-    grid[y:y + TILE - GAP, x:x + TILE - GAP] = t
+    y, x = (i // COLS) * tile, (i % COLS) * tile
+    grid[y:y + tile - GAP, x:x + tile - GAP] = t
     if a <= i < b:
-      cv2.rectangle(grid, (x, y), (x + TILE - GAP - 1, y + TILE - GAP - 1),
+      cv2.rectangle(grid, (x, y), (x + tile - GAP - 1, y + tile - GAP - 1),
                     0, FRAME)
     label(grid, f"s{i:02d}", x, y)
-  bar = np.full((GAP * 4, WIDTH), WHITE, np.uint8)
-  return np.vstack([top, bar, grid])
+  bar = np.full((HEIGHT, GAP * 4), WHITE, np.uint8)
+  return np.hstack([left, bar, grid])
 
 
 def job(args):
