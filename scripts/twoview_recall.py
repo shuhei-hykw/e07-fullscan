@@ -49,75 +49,127 @@ COVER_PX = 3.0
 Z_TOL_SLICES = 2.0
 FAR_PX = 6.0
 FAR_SLICES = 3.0
+ANGLE_DEG = 15.0         # max angle between polyline and track
+CONTROL_PX = 80.0        # truth shifted in x for the chance level
+HIT_R_PX = 5.0           # hit ceiling radius (export cell is 6 px)
 STEP_PX = 1.0            # polyline resampling step in x, y
 MIN_SHARE = 0.1
 MIN_POINTS = 5           # track points inside the scored window
 LEN_BINS_UM = (0, 20, 50, 100, np.inf)
+DIP_BINS_DEG = (0, 30, 60, 90.01)
 PROCS = 4
 DET_WORKERS = 4
 
 
 def densify(polys):
-  """Points every STEP_PX along each polyline, with polyline ids."""
-  pts, ids = [], []
+  """Points every STEP_PX along each polyline: points, polyline ids and
+  the (unscaled) direction of the segment each point lies on."""
+  pts, ids, dirs = [], [], []
   for i, p in enumerate(polys):
     for a, b in zip(p[:-1], p[1:]):
       n = max(int(np.ceil(np.linalg.norm(b[:2] - a[:2]) / STEP_PX)), 1)
       t = np.linspace(0.0, 1.0, n, endpoint=False)[:, None]
       pts.append(a + t * (b - a))
       ids.append(np.full(n, i))
-    pts.append(p[-1:])
-    ids.append([i])
+      dirs.append(np.repeat((b - a)[None], n, axis=0))
   if not pts:
-    return np.zeros((0, 3)), np.zeros(0, int)
-  return np.concatenate(pts), np.concatenate(ids).astype(int)
+    return np.zeros((0, 3)), np.zeros(0, int), np.zeros((0, 3))
+  return (np.concatenate(pts), np.concatenate(ids).astype(int),
+          np.concatenate(dirs))
 
 
-def near_ids(q, src, sid, r_xy, r_z):
-  """For each query point, the set of polyline ids within r_xy, r_z."""
+def unit(v, zs):
+  v = v * np.array([1.0, 1.0, zs])
+  return v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
+
+
+def near_ids(q, qd, src, sid, sd, zs):
+  """Per query point, the polyline ids within COVER_PX, Z_TOL_SLICES
+  and ANGLE_DEG (directions in px with z scaled by zs)."""
+  out = [set() for _ in q]
+  if not len(src):
+    return out
   tree = cKDTree(src[:, :2])
-  out = []
-  for i, cand in enumerate(tree.query_ball_point(q[:, :2], r_xy)):
+  cmin = np.cos(np.radians(ANGLE_DEG))
+  qu, su = unit(qd, zs), unit(sd, zs)
+  for i, cand in enumerate(tree.query_ball_point(q[:, :2], COVER_PX)):
     c = np.asarray(cand, int)
-    c = c[np.abs(src[c, 2] - q[i, 2]) <= r_z]
-    out.append(set(sid[c].tolist()))
+    c = c[np.abs(src[c, 2] - q[i, 2]) <= Z_TOL_SLICES]
+    c = c[np.abs(su[c] @ qu[i]) >= cmin]
+    out[i] = set(sid[c].tolist())
   return out
 
 
-def score_tracks(truth, polys, lo, hi):
+def in_window(q, lo, hi, n_slices):
+  return ((q[:, :2] >= lo) & (q[:, :2] < hi)).all(axis=1) & \
+    (q[:, 2] >= 0) & (q[:, 2] < n_slices)
+
+
+def score_tracks(truth, polys, hits, lo, hi):
   """Per signal track metrics inside the scored window [lo, hi)."""
-  src, sid = densify(polys)
-  rows = []
+  zs = truth["physical_dz_um"] / truth["pixel_um"]
+  src, sid, sd = densify(polys)
+  tracks = []
   for tr in truth["tracks"]:
     q = np.asarray(tr["polyline"], float)
-    if len(q) == 0:
+    if len(q) < 2:
       continue
-    ok = ((q[:, :2] >= lo) & (q[:, :2] < hi)).all(axis=1) & \
-         (q[:, 2] >= 0) & (q[:, 2] < truth["n_slices"])
-    q = q[ok]
-    if len(q) < MIN_POINTS:
-      continue
-    hit = near_ids(q, src, sid, COVER_PX, Z_TOL_SLICES) if len(src) \
-      else [set() for _ in q]
+    qd = np.gradient(q, axis=0)
+    ok = in_window(q, lo, hi, truth["n_slices"])
+    if ok.sum() >= MIN_POINTS:
+      tracks.append((tr, q[ok], qd[ok]))
+  if not tracks:
+    return []
+  sig_all = np.concatenate([t[1] for t in tracks])
+  sig_tree = cKDTree(sig_all[:, :2])
+  htree = cKDTree(hits[:, :2]) if len(hits) else None
+  rows = []
+  for tr, q, qd in tracks:
+    hit = near_ids(q, qd, src, sid, sd, zs)
+    qc = q + np.array([CONTROL_PX, 0.0, 0.0])
+    ctl = near_ids(qc, qd, src, sid, sd, zs)
     cov = np.array([len(h) > 0 for h in hit])
     cnt = {}
     for h in hit:
       for j in h:
         cnt[j] = cnt.get(j, 0) + 1
     frag = [j for j, c in cnt.items() if c >= MIN_SHARE * len(q)]
-    over = np.nan
+    over = over_sig = np.nan
     if frag:
-      # Samples of the covering polylines far from this track
-      sel = np.isin(sid, frag)
-      s = src[sel]
+      # Samples of the covering polylines far from this track, and of
+      # those the share that lies on another signal track
+      s = src[np.isin(sid, frag)]
       d, k = cKDTree(q[:, :2]).query(s[:, :2])
       far = (d > FAR_PX) | (np.abs(s[:, 2] - q[k, 2]) > FAR_SLICES)
       over = float(far.mean())
+      if far.any():
+        d2, k2 = sig_tree.query(s[far, :2])
+        on = (d2 <= FAR_PX) & \
+          (np.abs(s[far, 2] - sig_all[k2, 2]) <= FAR_SLICES)
+        over_sig = float(on.sum() / len(s))
+    hit_rec = hit_ctl = np.nan
+    if htree is not None:
+      for tag, pts in (("rec", q), ("ctl", qc)):
+        f = np.array([np.any(np.abs(hits[c, 2] - p[2]) <= Z_TOL_SLICES)
+                      for p, c in zip(pts, htree.query_ball_point(
+                        pts[:, :2], HIT_R_PX))])
+        if tag == "rec":
+          hit_rec = float(f.mean())
+        else:
+          hit_ctl = float(f.mean())
+    dv = (q[-1] - q[0]) * np.array([truth["pixel_um"],
+                                    truth["pixel_um"],
+                                    truth["physical_dz_um"]])
+    dip = float(np.degrees(np.arctan2(abs(dv[2]),
+                                      np.linalg.norm(dv[:2]))))
     rows.append({"track": tr["id"], "name": tr["name"],
-                 "range_um": tr["range_um"], "n_points": len(q),
-                 "rec": float(cov.mean()),
+                 "range_um": tr["range_um"], "dip_deg": dip,
+                 "n_points": len(q), "rec": float(cov.mean()),
+                 "rec_ctl": float(np.mean([len(h) > 0 for h in ctl])),
                  "best": max(cnt.values()) / len(q) if cnt else 0.0,
-                 "n_frag": len(frag), "overrun": over})
+                 "n_frag": len(frag), "overrun": over,
+                 "overrun_sig": over_sig, "hit_rec": hit_rec,
+                 "hit_ctl": hit_ctl})
   return rows
 
 
@@ -141,12 +193,22 @@ def run_event(job):
   xw = x[keep] - sh
   rows = []
   for name, s in settings:
-    args = SimpleNamespace(xy_scale=s, z_scale=None)
-    sr.WORKERS = DET_WORKERS
-    _, polys = sr.run_bprime(xw, args)
-    polys = [p + sh - _ORIGIN_OFFSET for p in polys]
+    fp = out / f"{ev.parent.name}_{ev.name}_{name}_poly.npz"
+    if fp.exists():
+      z = np.load(fp)
+      polys = np.split(z["xyz"], np.cumsum(z["n"])[:-1])
+    else:
+      args = SimpleNamespace(xy_scale=s, z_scale=None)
+      sr.WORKERS = DET_WORKERS
+      _, polys = sr.run_bprime(xw, args)
+      polys = [p + sh - _ORIGIN_OFFSET for p in polys]
+      np.savez_compressed(
+        fp, xyz=np.concatenate(polys) if polys else np.zeros((0, 3)),
+        n=[len(p) for p in polys])
     c0 = c - _ORIGIN_OFFSET
-    for r in score_tracks(truth, polys, c0 - SCORE_PX, c0 + SCORE_PX):
+    hits = x[keep] - _ORIGIN_OFFSET
+    for r in score_tracks(truth, polys, hits, c0 - SCORE_PX,
+                          c0 + SCORE_PX):
       r.update(dataset=ev.parent.name, event=ev.name, setting=name)
       rows.append(r)
   print(f"{ev.parent.name}/{ev.name}: {len(rows)} rows", flush=True)
@@ -154,18 +216,20 @@ def run_event(job):
 
 
 def summary(df):
+  """Means per setting, and per setting x length / dip bin."""
   df = df.copy()
   df["len_bin"] = pd.cut(df.range_um, LEN_BINS_UM, right=False)
-  g = df.groupby(["setting", "len_bin"], observed=True)
-  t = g.agg(n=("rec", "size"), rec=("rec", "mean"),
-            best=("best", "mean"),
-            best_good=("best", lambda b: (b >= 0.5).mean()),
-            n_frag=("n_frag", "mean"), overrun=("overrun", "mean"))
-  a = df.groupby("setting").agg(
-    n=("rec", "size"), rec=("rec", "mean"), best=("best", "mean"),
-    best_good=("best", lambda b: (b >= 0.5).mean()),
-    n_frag=("n_frag", "mean"), overrun=("overrun", "mean"))
-  return a, t
+  df["dip_bin"] = pd.cut(df.dip_deg, DIP_BINS_DEG, right=False)
+  agg = dict(n=("rec", "size"), hit_rec=("hit_rec", "mean"),
+             hit_ctl=("hit_ctl", "mean"), rec=("rec", "mean"),
+             rec_ctl=("rec_ctl", "mean"), best=("best", "mean"),
+             best_good=("best", lambda b: (b >= 0.5).mean()),
+             n_frag=("n_frag", "mean"), overrun=("overrun", "mean"),
+             overrun_sig=("overrun_sig", "mean"))
+  out = [df.groupby("setting").agg(**agg)]
+  for col in ("len_bin", "dip_bin", "name"):
+    out.append(df.groupby(["setting", col], observed=True).agg(**agg))
+  return out
 
 
 def main() -> int:
@@ -191,11 +255,11 @@ def main() -> int:
       rows += f.result()
       pd.DataFrame(rows).to_csv(args.out / "tracks.csv", index=False)
   df = pd.DataFrame(rows)
-  a, t = summary(df)
   text = (f"{len(evs)} events, cover {COVER_PX} px / {Z_TOL_SLICES} "
-          f"slices, far {FAR_PX} px / {FAR_SLICES} slices\n"
-          f"{a.to_string(float_format='%.3f')}\n\n"
-          f"{t.to_string(float_format='%.3f')}\n")
+          f"slices / {ANGLE_DEG} deg, control +{CONTROL_PX} px in x, "
+          f"far {FAR_PX} px / {FAR_SLICES} slices, hits {HIT_R_PX} px\n")
+  for t in summary(df):
+    text += t.to_string(float_format="%.3f") + "\n\n"
   print(text, end="")
   (args.out / "summary.txt").write_text(text)
   return 0
