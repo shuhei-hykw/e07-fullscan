@@ -2986,3 +2986,14 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   logistic instead.
 - Questions for the user: crops per day (K), acceptable miss rate,
   goal (search vs efficiency measurement), the 4-grade definition.
+
+## 2026-12-12 14:35 JST Action (Claude, fullscan): round-2 relabel material on Google Drive
+
+- User asked to put the 300 round-2 crops on Google Drive. The review
+  app's overview PNG is a projection only (no depth), so
+  scripts/label_round2_sheets.py builds one JPEG per crop: overview on
+  top, the 58 slices of the 50 um box below (numbered tiles). Output in
+  the session scratchpad, uploaded to the user's Drive folder
+  "E07 ラウンド2 付け直し（300枚）" with a grade sheet (id, grade,
+  note) and the instructions (grades 0 junk/nothing, 1 fake crossing or
+  single track, 2 physical vertex, 3 unclear). key.csv is not uploaded.
