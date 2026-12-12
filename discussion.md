@@ -3103,3 +3103,19 @@ rescoring, or (c) redesign stage 1.
   slices from the track). Purity is not measurable (real background).
 - Input: e07-g4-hypernuclei data/images/twoview_v26_nagara{30,80}_A
   (110 events, read only). Output: results/twoview_recall/.
+
+## 2026-12-12 19:48 JST Result (Claude, fullscan): B' signal-track recall on twoview v26
+
+110 events (nagara30+80, A side), 863 signal tracks; cover 3 px / 2
+slices, overrun = covering polylines' share > 6 px / 3 slices away.
+base vs xy 1.75: rec .687 / .701, best .516 / .489, best >= .5 .518 /
+.490, fragments 2.87 / 3.85, overrun .648 / .525 (paired -0.13).
+By length (base): < 20 um rec .91 best .80 frag 4.0 overrun .82;
+20-50 um .91 / .75 / 4.1 / .68; >= 100 um (pi-, proton) .47 / .26 /
+1.7 / .50. Best by particle: pi- .13, proton .39, alpha / triton /
+hypernuclei .75-.85.
+Reading: short prongs are covered as points (~90 %) but the lines
+covering them lie 70-80 % off the track (absorbed into long bridging
+lines); long steep tracks are half missed. xy 1.75 cuts bridging but
+fragments more. Purity not measurable (real background).
+Output results/twoview_recall/ (tracks.csv, summary.txt).
