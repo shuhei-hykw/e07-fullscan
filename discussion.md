@@ -3119,3 +3119,15 @@ covering them lie 70-80 % off the track (absorbed into long bridging
 lines); long steep tracks are half missed. xy 1.75 cuts bridging but
 fragments more. Purity not measurable (real background).
 Output results/twoview_recall/ (tracks.csv, summary.txt).
+
+## 2026-12-12 20:38 JST Result (Claude, fullscan): twoview v26 recall with Fable's yardstick
+
+Angle 15 deg + control (+80 px) + hit ceiling: hit_rec .731 (ctl .238),
+B' rec .260 (ctl .018), best >= .5 .226; xy 1.75 rec .236, overrun
+.47 -> .33. Short heavy prongs: hits .96, lines .26 (< 20 um) to .52
+(50-100 um). pi- hits .35 (ctl .23): lost before the line stage.
+Dip >= 30 deg: rec .16 / .08 with hits .79 / .81. The pre-angle rec
+.69 was mostly crossing lines. Conclusion: the line stage (B' stage 1)
+is the main loss for heavy prongs; pi- is lost at binarisation.
+Next: A merged into 3D segments on the same yardstick (Fable step 3).
+Recorded in analysis-note and STATUS.
