@@ -3087,3 +3087,19 @@ help, so the fake lines are structural in stage 1, not a scale bug.
 Next: ask Fable whether to (a) score signal-track recall on the
 twoview v26 truth (peer) for current vs xy 1.75, (b) A merged-segment
 rescoring, or (c) redesign stage 1.
+
+## 2026-12-12 18:33 JST Plan (Claude, fullscan): signal-track recall on twoview v26 (Fable (a))
+
+- Fable round 2: (a) first, as the yardstick for any stage-1 redesign;
+  then A merged into 3D segments as a stage-1 candidate; stage-1
+  redesign ideas (direction-consistent edges, image-checked gaps,
+  tube-count significance, no 128 px grid). Pass bar: v26 recall not
+  worse with lower overrun, higher net cross-view reproduction, >= 80 %
+  lines kept under 10 % hit thinning.
+- New scripts/twoview_recall.py: production hits per event (cached),
+  cut to +-384 px around vertex 0, B' base and xy 1.75
+  (segment_repro.run_bprime); per signal track in the inner +-320 px:
+  rec, best, n_frag, overrun (covering polylines' share > 6 px / 3
+  slices from the track). Purity is not measurable (real background).
+- Input: e07-g4-hypernuclei data/images/twoview_v26_nagara{30,80}_A
+  (110 events, read only). Output: results/twoview_recall/.
