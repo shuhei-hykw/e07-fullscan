@@ -2997,3 +2997,15 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   "E07 ラウンド2 付け直し（300枚）" with a grade sheet (id, grade,
   note) and the instructions (grades 0 junk/nothing, 1 fake crossing or
   single track, 2 physical vertex, 3 unclear). key.csv is not uploaded.
+
+## 2026-12-12 15:45 JST Action (Claude, fullscan): thin-slab sheets for round-2 relabel
+
+- User: projecting all slices is too much; project only a few slices
+  around the DETECTED z. scripts/label_round2_thin.py: top row = min
+  over the display-view slice nearest key.csv z_mm +-3 slices (~20 um),
+  for the 150 um context and the 50 um box; bottom grid = every slice
+  with the slab framed. Stage z is absolute, so z_mm maps directly to
+  the neighbouring display view (229/300 crops are shown in a
+  neighbour). All 300 rendered; uploaded to a subfolder
+  "上下3枚の投影版（検出z中心）" of the Drive folder (old full-projection
+  sheets kept).
