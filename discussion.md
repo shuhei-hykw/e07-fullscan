@@ -3131,3 +3131,13 @@ Dip >= 30 deg: rec .16 / .08 with hits .79 / .81. The pre-angle rec
 is the main loss for heavy prongs; pi- is lost at binarisation.
 Next: A merged into 3D segments on the same yardstick (Fable step 3).
 Recorded in analysis-note and STATUS.
+
+## 2026-12-12 21:16 JST Action (Claude, fullscan): method A on the twoview v26 yardstick
+
+twoview_recall.py gains settings A (per-slice Hough segments, cached
+<event>_A.parquet via rank_specials.tracks_of) and A3d (segments
+chained across <= 2 slices: parallel 10 deg, perp 3 px, gap 10 px,
+greedy one-to-one links; x, y axis by PCA, slice by a linear fit).
+Free union-find percolated (one group = 78 % of segments), hence the
+one-to-one chains. Running 110 events, settings base, xy1.75, A, A3d
+(B' polylines cached), output results/twoview_recall/.

@@ -2741,3 +2741,15 @@ Fable の 2 回目の助言:
 - pi− は二値化の段で消えている。
 
 次: A を 3D でまとめた線分を、同じ物差しで測る（Fable の手順 3）。analysis-note と STATUS に記録した。
+
+## 2026-12-12 21:16 JST 作業（Claude、fullscan）: 方法 A を twoview v26 の物差しで測る
+
+twoview_recall.py に 2 つの設定を足した。
+- A: スライスごとの Hough 線分。rank_specials.tracks_of で取り出し、<event>_A.parquet にキャッシュする。
+- A3d: スライス間で線分を鎖状につないだもの。
+  - つなぐ条件: 2 スライス以内、平行（10° 以内）、垂直のずれ 3 px 以内、ギャップ 10 px 以内。
+  - 1 対 1 で、ずれの小さい組から順に貪欲につなぐ。
+  - 軸は x, y の PCA で決め、スライスは一次式で当てはめる。
+- 1 対 1 にした理由: 自由に union-find すると、1 つの群が線分の 78 % を飲み込んだ（パーコレーション）。
+
+実行: 110 事象、設定は base、xy1.75、A、A3d（B' の線はキャッシュ済み）。出力は results/twoview_recall/。

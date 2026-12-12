@@ -65,6 +65,16 @@ LEN_BINS_UM = (0, 20, 50, 100, np.inf)
 DIP_BINS_DEG = (0, 30, 60, 90.01)
 PROCS = 4
 DET_WORKERS = 4
+# Method A (per-slice Hough) merged into 3D chains: segments in slices
+# up to LINK_DK apart may link when parallel within LINK_DEG, the later
+# midpoint lies within LINK_PERP_PX of the earlier line and the two
+# overlap or leave a gap of at most LINK_GAP_PX along it; links are
+# greedy one-to-one (best perpendicular offset first).
+LINK_DK = 2
+LINK_DEG = 10.0
+LINK_PERP_PX = 3.0
+LINK_GAP_PX = 10.0
+A_METHODS = ("A", "A3d")
 
 
 def densify(polys):
@@ -179,6 +189,91 @@ def score_tracks(truth, polys, hits, lo, hi):
   return rows
 
 
+def a_segments(ev, out):
+  """Method-A Hough segments of the whole view (x1, y1, x2, y2, slice),
+  image pixels, cached."""
+  import rank_specials as rs
+  f = out / f"{ev.parent.name}_{ev.name}_A.parquet"
+  if not f.exists():
+    rs.tracks_of(ev / "image.json").to_parquet(f)
+  a = pd.read_parquet(f, columns=["px1", "py1", "px2", "py2",
+                                  "slice_idx"])
+  return a.to_numpy(float)
+
+
+def merge_a(seg, zs, labels=False):
+  """Union per-slice segments into 3D lines (see LINK_*); each group
+  becomes a 2-point polyline along its x, y principal axis."""
+  n = len(seg)
+  if n == 0:
+    return []
+  p1, p2, k = seg[:, :2], seg[:, 2:4], seg[:, 4]
+  d = p2 - p1
+  ln = np.maximum(np.hypot(d[:, 0], d[:, 1]), 1e-9)
+  u, m = d / ln[:, None], (p1 + p2) / 2
+  parent = np.arange(n)
+
+  def find(i):
+    while parent[i] != i:
+      parent[i] = parent[parent[i]]
+      i = parent[i]
+    return i
+
+  cmin = np.cos(np.radians(LINK_DEG))
+  r_max = ln.max() + LINK_GAP_PX
+  slices = {int(z): np.flatnonzero(k == z) for z in np.unique(k)}
+  # Chains, not trees: each segment gets at most one successor and one
+  # predecessor, the mutual best (smallest perpendicular offset) pair.
+  # Free union over all compatible pairs percolates in the dense real
+  # background (one group took ~80 % of the segments).
+  succ = np.full(n, -1)
+  pred = np.full(n, -1)
+  for dk in range(1, LINK_DK + 1):
+    for z, ia in slices.items():
+      ib = slices.get(z + dk)
+      if ib is None:
+        continue
+      tree = cKDTree(m[ib])
+      pairs = []
+      for i, cand in zip(ia, tree.query_ball_point(m[ia], r_max)):
+        j = ib[np.asarray(cand, int)]
+        if not len(j):
+          continue
+        dm = m[j] - m[i]
+        along = np.abs(dm @ u[i])
+        perp = np.abs(dm[:, 0] * u[i, 1] - dm[:, 1] * u[i, 0])
+        ok = (np.abs(u[j] @ u[i]) >= cmin) & (perp <= LINK_PERP_PX) & \
+          (along <= (ln[i] + ln[j]) / 2 + LINK_GAP_PX)
+        pairs += [(perp[q], i, jj) for q, jj in zip(np.flatnonzero(ok),
+                                                     j[ok])]
+      for _, i, jj in sorted(pairs):
+        if succ[i] < 0 and pred[jj] < 0:
+          succ[i], pred[jj] = jj, i
+          ra, rb = find(i), find(jj)
+          if ra != rb:
+            parent[rb] = ra
+  root = np.array([find(i) for i in range(n)])
+  if labels:
+    return root
+  polys = []
+  for g in np.unique(root):
+    idx = np.flatnonzero(root == g)
+    pts = np.vstack([np.c_[p1[idx], k[idx]], np.c_[p2[idx], k[idx]]])
+    # Axis from x, y only: a flat track repeats in several slices
+    # (depth of focus), which would tilt a 3D fit; slice is then a
+    # least-squares line in the position along that axis.
+    c = pts[:, :2].mean(axis=0)
+    ax = np.linalg.svd(pts[:, :2] - c, full_matrices=False)[2][0]
+    t = (pts[:, :2] - c) @ ax
+    if np.ptp(t) > 0:
+      slope, icpt = np.polyfit(t, pts[:, 2], 1)
+    else:
+      slope, icpt = 0.0, pts[:, 2].mean()
+    te = np.array([t.min(), t.max()])
+    polys.append(np.c_[c + np.outer(te, ax), icpt + slope * te])
+  return polys
+
+
 def run_event(job):
   ev, settings, out = job
   truth = json.loads((ev / "truth.json").read_text())
@@ -203,6 +298,15 @@ def run_event(job):
     if fp.exists():
       z = np.load(fp)
       polys = np.split(z["xyz"], np.cumsum(z["n"])[:-1])
+    elif name in A_METHODS:
+      a = a_segments(ev, out)
+      mid = (a[:, :2] + a[:, 2:4]) / 2 + _ORIGIN_OFFSET
+      a = a[((mid >= lo) & (mid < c + WINDOW_PX)).all(axis=1)]
+      if name == "A":
+        polys = [np.array([[r[0], r[1], r[4]], [r[2], r[3], r[4]]])
+                 for r in a]
+      else:
+        polys = merge_a(a, truth["physical_dz_um"] / truth["pixel_um"])
     else:
       args = SimpleNamespace(xy_scale=s, z_scale=None)
       sr.WORKERS = DET_WORKERS
