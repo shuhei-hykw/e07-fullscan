@@ -64,7 +64,8 @@ NOMINAL_STEP_UM = 500.0
 IMAGE_PX = 2048
 CENTRE_PX = (IMAGE_PX - 1) / 2
 UM_PER_MM = 1000.0
-CELL_PX = 6
+CELL_PX = 6              # export hit grid; --cell overrides
+DEFAULT_CELL_PX = CELL_PX
 WORKERS = 12
 STEP_PX = 2.0           # arc-length sampling step
 EDGE_PX = 30            # keep samples this far inside the other view
@@ -125,14 +126,10 @@ def run_bprime(x, args, shift=0.0):
 
 def extract(args):
   import rank_specials as rs
-  from module.graphdet import (E07_Z_SCALE, MATLAB_CONFIG,
-                               integrate_smallregions)
-  from module.graphdet.detectlseg import detect_lseg_view
-  from module.matlab_export import export_hits_grid
-  from module.track_classifier import build_training_set, train_classifier
+  from module.graphdet import E07_Z_SCALE
+  from module.matlab_export import _ORIGIN_OFFSET
 
   OUT.mkdir(parents=True, exist_ok=True)
-  clf = train_classifier(*build_training_set(REPO / "results/manual_labels"))
   print(f"B' z_scale {args.z_scale or E07_Z_SCALE:.2f}, xy scale "
         f"{args.xy_scale}, out {OUT}", flush=True)
   for (x, y), path in sorted(view_paths(args.vx, args.vy).items()):
@@ -140,9 +137,7 @@ def extract(args):
     fa = OUT / f"{path.stem}_A.parquet"
     t0 = time.time()
     if not fb.exists():
-      pl = export_hits_grid(path, cell=CELL_PX, denoise_method="classifier",
-                            classifier=clf)
-      hits = pl[:, :3]
+      hits = load_hits(path) + _ORIGIN_OFFSET   # cached per cell size
       seg, polys = run_bprime(hits, args)
       lens = np.array([len(p) for p in polys], int)
       np.savez_compressed(
@@ -443,7 +438,8 @@ def load_hits(path):
   from module.matlab_export import _ORIGIN_OFFSET, export_hits_grid
   from module.track_classifier import build_training_set, train_classifier
   f = OUT / f"{path.stem}_hits.npy"
-  if not f.exists() and (BASE_OUT / f.name).exists():
+  if (not f.exists() and CELL_PX == DEFAULT_CELL_PX
+      and (BASE_OUT / f.name).exists()):
     f = BASE_OUT / f.name         # hits do not depend on the B' settings
   if not f.exists():
     clf = train_classifier(*build_training_set(LABELS))
@@ -716,10 +712,14 @@ def main():
   ap.add_argument("--xy-scale", type=float, default=1.0,
                   help="B' hit x, y scale (0.507 / 0.29 = 1.75 matches "
                   "the simulation the px constants were tuned on)")
+  ap.add_argument("--cell", type=int, default=None,
+                  help=f"export hit grid in px (default {DEFAULT_CELL_PX})")
   ap.add_argument("--out", type=Path, default=None,
                   help="output directory (default results/segment_eval)")
   args = ap.parse_args()
-  global OUT
+  global OUT, CELL_PX
+  if args.cell:
+    CELL_PX = args.cell
   if args.out:
     OUT = args.out if args.out.is_absolute() else REPO / args.out
   {"extract": extract, "score": score, "figure": figure,
