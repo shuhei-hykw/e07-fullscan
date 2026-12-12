@@ -9,15 +9,21 @@ truth, so only recall and over-run can be measured, not purity.
 Per event, the production export hits (cached) are cut to a window of
 WINDOW_PX around the first vertex, B' (segment_repro.run_bprime) runs
 for each setting, and every signal track point inside the scored inner
-window is checked against the polylines (COVER_PX in x, y and
-Z_TOL_SLICES):
+window is checked against the polylines (COVER_PX in x, y,
+Z_TOL_SLICES and ANGLE_DEG in 3D):
 
-  rec       share of the track's points covered by any polyline
+  hit_rec   share of the track's points with an export hit within
+            HIT_R_PX / Z_TOL_SLICES (the ceiling for any line stage)
+  rec       share covered by any polyline; *_ctl is the same with the
+            truth moved CONTROL_PX in x (chance level)
   best      share covered by the single best polyline
   n_frag    polylines that cover >= MIN_SHARE of the track's points
   overrun   of the polylines that cover the track, the share of their
-            length farther than FAR_PX / FAR_SLICES from that track
-            (bridging past its ends or onto other tracks)
+            length farther than FAR_PX / FAR_SLICES from that track;
+            overrun_sig is the part of it lying on another signal track
+  dip_deg   track angle to the emulsion plane (first to last point)
+
+Polylines are cached per event and setting (<event>_<setting>_poly.npz).
 
   python scripts/twoview_recall.py DATASET_DIR [--events ev0000 ...] \
     [--settings base:1 xy1.75:1.75] [--out results/twoview_recall]
