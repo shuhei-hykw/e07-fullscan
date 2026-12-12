@@ -3009,3 +3009,19 @@ Intent (Claude, fullscan): Codex round 13 scoring fixes, tune rerun.
   neighbour). All 300 rendered; uploaded to a subfolder
   "上下3枚の投影版（検出z中心）" of the Drive folder (old full-projection
   sheets kept).
+
+## 2026-12-12 16:35 JST Action (Claude, fullscan): Drive layout for the round-2 relabel
+
+- Drive: J-PARC/E07/fullscan/MOD108_PL12_2026-12-12/ with 000_等級の記入表
+  (grades + legend), 000_判定の手引き, 000_元データ対応表 (image ->
+  view JSON, scan DateTime, x/y px, z_mm, detected slice; no rank or
+  group from key.csv), json/ (the 236 display-view JSONs), and
+  001-300.jpg.
+- Sheets (label_round2_thin.py, Fable advice): centre = darkest box
+  centre within +-6 slices of the detected z (else the detected slice);
+  left = min over centre +-2 slices (about one grain FWHM); right =
+  single slices centre +-8, slab framed, detected slice marked "det".
+  Measured |darkest - detected| over the 300 crops: median 3 slices,
+  54 % within 3, 79 % within 6 (upper bound: junk can be darkest).
+- Grading rule agreed with the user: when unsure between a vertex and
+  not, grade 2 with "?" in the note; 3 only when truly undecidable.
