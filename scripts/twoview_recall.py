@@ -75,6 +75,10 @@ LINK_DEG = 10.0
 LINK_PERP_PX = 3.0
 LINK_GAP_PX = 10.0
 A_METHODS = ("A", "A3d")
+# Oracle: per truth track, a straight line fitted to the export hits
+# within HIT_R_PX / Z_TOL_SLICES of it -- the best a line stage could
+# do with these hits, under the same scoring.
+ORACLE = "oracle"
 
 
 def densify(polys):
@@ -274,6 +278,38 @@ def merge_a(seg, zs, labels=False):
   return polys
 
 
+def fit_line(pts):
+  """2-point polyline: x, y principal axis, slice linear in position."""
+  c = pts[:, :2].mean(axis=0)
+  ax = np.linalg.svd(pts[:, :2] - c, full_matrices=False)[2][0]
+  t = (pts[:, :2] - c) @ ax
+  if np.ptp(t) > 0:
+    slope, icpt = np.polyfit(t, pts[:, 2], 1)
+  else:
+    slope, icpt = 0.0, pts[:, 2].mean()
+  te = np.array([t.min(), t.max()])
+  return np.c_[c + np.outer(te, ax), icpt + slope * te]
+
+
+def oracle_lines(truth, hits):
+  """One fitted line per truth track from the hits near it."""
+  if not len(hits):
+    return []
+  tree = cKDTree(hits[:, :2])
+  polys = []
+  for tr in truth["tracks"]:
+    q = np.asarray(tr["polyline"], float)
+    if len(q) < 2:
+      continue
+    idx = set()
+    for p, c in zip(q, tree.query_ball_point(q[:, :2], HIT_R_PX)):
+      c = np.asarray(c, int)
+      idx.update(c[np.abs(hits[c, 2] - p[2]) <= Z_TOL_SLICES].tolist())
+    if len(idx) >= 2:
+      polys.append(fit_line(hits[sorted(idx)]))
+  return polys
+
+
 def run_event(job):
   ev, settings, out = job
   truth = json.loads((ev / "truth.json").read_text())
@@ -298,6 +334,8 @@ def run_event(job):
     if fp.exists():
       z = np.load(fp)
       polys = np.split(z["xyz"], np.cumsum(z["n"])[:-1])
+    elif name == ORACLE:
+      polys = oracle_lines(truth, x[keep] - _ORIGIN_OFFSET)
     elif name in A_METHODS:
       a = a_segments(ev, out)
       mid = (a[:, :2] + a[:, 2:4]) / 2 + _ORIGIN_OFFSET

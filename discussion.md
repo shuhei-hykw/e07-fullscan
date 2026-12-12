@@ -3155,3 +3155,19 @@ tracks net of chance, although the hits hold 96 % of the heavy short
 prongs. Short prongs (< 20 um, a few 6 px cells) may be beyond any
 line finder; vertex finding for them may need a non-line route
 (darkness / blob, as review_score already leans on).
+
+## 2026-12-12 22:08 JST Result (Claude, fullscan): oracle line (Fable round 4, step 1)
+
+Fable: the three line stages all near .25 could be a yardstick or hit
+resolution limit; split it with an oracle (a line fitted to the hits
+within 5 px / 2 slices of each truth track, same scoring).
+Oracle rec .737 (ctl .005), best >= .5 .788, vs B' base .260 / .226.
+By length: < 20 um .58, 20-50 .79, 50-100 .90, >= 100 .81. Dip 30-60
+.72, >= 60 .50 (B' .16 / .08). pi- .76 and proton .84 (B' .05 / .32),
+so sparse pi- hits still define a line.
+Reading: the yardstick and the hits allow ~3x what B' / A deliver;
+the line-building stage is the bottleneck, including pi- and steep
+tracks. Short prongs < 20 um cap near .6 even for the oracle.
+Fable's next: vertex-level star score at the hit stage (purity
+measurable on real views), and a local radial line search around
+candidate centres rather than a global stage-1 rewrite.
