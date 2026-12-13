@@ -15,6 +15,10 @@ count in the null of its event and length; the summary gives the
 share of truth pieces with p below 1e-3 / 1e-4 / 1e-5 (N_NULL per
 event, so 1e-4 and below rest on few null samples per event).
 
+--side subtracts the local background: the statistic becomes the
+tube count minus the mean count of the two copies shifted by
++-SIDE_UM in x, y perpendicular to the piece (same slices).
+
 --hits picks the hit set: "prod" (the cached production hits, after
 the classifier denoising) or a directory of export_rich.py outputs
 (e.g. results/export_rich_raw, denoising off).
@@ -47,6 +51,7 @@ DZ_SLICES = 2.0
 ZFIT_SLICES = 4.0
 STEP_UM = 1.0
 EXCL_UM = 5.0
+SIDE_UM = 5.0
 MAX_DRAWS = 100
 N_NULL = 6000
 QUANTILES = (1e-3, 1e-4, 1e-5)
@@ -80,6 +85,20 @@ def count(tree, x, pts, r_px):
   return len(hit)
 
 
+def side_count(tree, x, pts, r_px, side_px):
+  """Tube count minus the mean of the two side tubes at +-side_px."""
+  d = np.gradient(pts[:, :2], axis=0)
+  d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+  nrm = np.stack([-d[:, 1], d[:, 0]], 1)
+  n0 = count(tree, x, pts, r_px)
+  sides = []
+  for sgn in (-1.0, 1.0):
+    q = pts.copy()
+    q[:, :2] += sgn * side_px * nrm
+    sides.append(count(tree, x, q, r_px))
+  return n0 - 0.5 * sum(sides)
+
+
 def z_offset(tree, x, q, r_px):
   dz = []
   for p, nb in zip(q, tree.query_ball_point(q[:, :2], r_px)):
@@ -88,7 +107,7 @@ def z_offset(tree, x, q, r_px):
 
 
 def run_event(job):
-  ds, ev, seed, hits_dir = job
+  ds, ev, seed, hits_dir, side = job
   truth = json.loads((ev / "truth.json").read_text())
   um = np.array([truth["pixel_um"], truth["pixel_um"],
                  truth["physical_dz_um"]])
@@ -108,6 +127,12 @@ def run_event(job):
   allq = np.concatenate([q for q in allq if len(q)])
   ttree = cKDTree(allq[:, :2])
   excl_px = EXCL_UM / um[0]
+  if side:
+    def stat(p):
+      return side_count(tree, x, p, r_px, SIDE_UM / um[0])
+  else:
+    def stat(p):
+      return count(tree, x, p, r_px)
   for tr in truth["tracks"]:
     q = np.asarray(tr["polyline"], float)
     if len(q) < 2:
@@ -122,7 +147,7 @@ def run_event(job):
         seg = pts[(t >= a) & (t < a + L)]
         rows.append({"dataset": ds, "event": ev.name, "L": L,
                      "truth": True, "name": tr["name"],
-                     "n": count(tree, x, seg, r_px)})
+                     "n": stat(seg)})
         pieces[L].append(seg)
   for L, segs in pieces.items():
     if not segs:
@@ -141,8 +166,7 @@ def run_event(job):
       p[:, 2] += rng.uniform(-zr[0], n_sl - 1 - zr[1]) \
         if zr[1] - zr[0] < n_sl - 1 else 0.0
       rows.append({"dataset": ds, "event": ev.name, "L": L,
-                   "truth": False, "name": "", "n": count(tree, x, p,
-                                                           r_px)})
+                   "truth": False, "name": "", "n": stat(p)})
   print(f"{ds}/{ev.name}: done", flush=True)
   return rows
 
@@ -174,6 +198,7 @@ def main() -> int:
   ap.add_argument("datasets", type=Path, nargs="+")
   ap.add_argument("--events-per-set", type=int, default=10)
   ap.add_argument("--hits", default="prod")
+  ap.add_argument("--side", action="store_true")
   ap.add_argument("--out", type=Path, default=OUT)
   args = ap.parse_args()
   hits_dir = None if args.hits == "prod" else Path(args.hits)
@@ -181,13 +206,14 @@ def main() -> int:
   jobs = []
   for d in args.datasets:
     evs = sorted(e for e in d.glob("ev*") if e.is_dir())
-    jobs += [(d.name, e, SEED + i, hits_dir) for i, e in
+    jobs += [(d.name, e, SEED + i, hits_dir, args.side) for i, e in
              enumerate(evs[:args.events_per_set])]
   with ProcessPoolExecutor(PROCS) as pool:
     rows = [r for o in pool.map(run_event, jobs) for r in o]
   d = pd.DataFrame(rows)
   d.to_csv(args.out / "pieces.csv", index=False)
-  text = (f"{len(jobs)} events; hits {args.hits}; tube {R_XY_UM} um, "
+  text = (f"{len(jobs)} events; hits {args.hits}; side {args.side}; "
+          f"tube {R_XY_UM} um, "
           f"+-{DZ_SLICES} slices\n") + summary(d)
   print(text, end="")
   (args.out / "summary.txt").write_text(text)

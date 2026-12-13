@@ -3633,3 +3633,31 @@ denoising)
 - A median / MAD sigma is unusable for integer counts with many zeros;
   switched to empirical p-values.
 - The same test on hits before denoising is running.
+
+## 2026-12-13 17:59 JST Result (Claude, fullscan): proton upper bound before / after denoising, side-subtracted
+
+- The same upper-bound test on hits before denoising
+  (export_rich.py --denoise off, 110 events; results/export_rich_raw/).
+- --side subtracts the mean of two tubes shifted by +-5 um sideways.
+- Protons over 100 um, share above the pooled null quantiles:
+
+| hits | 1e-3 | 1e-4 | 1e-5 | median proton / null |
+|---|---|---|---|---|
+| after denoise | .38 | .22 | .10 | 69 / 8 |
+| before denoise | .52 | .25 | .11 | 109 / 28 |
+| after, side-subtracted | .41 | .22 | .11 | - |
+| before, side-subtracted | .53 | .29 | .10 | - |
+
+- The classifier denoising barely hurts proton separation (1e-4:
+  .22 -> .25).
+- Subtracting the sides changes nothing. The null tail comes from
+  random lines that happen to lie along background tracks, not from
+  local density.
+- Many proton pieces have few hits (after denoising, the lower 25 % of
+  25 um pieces have <= 3). Over many stretches the proton grains are
+  not seen.
+- Conclusion: with single-view binary hits, protons and pi- stay below
+  30 % at 1e-4 even with the path known.
+- Not checked: whether the synthetic proton rendering (grain density
+  and darkness) matches real protons. If it does not, this conclusion
+  is a property of the simulation.
