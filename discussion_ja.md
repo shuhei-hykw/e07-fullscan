@@ -3163,3 +3163,12 @@ Fable の助言（下の 2 点）に従った。
   - 短い線の階級の帰無を見直す。15 µm タイルに収まる本物の短い線は、回しても残る。
   - そのうえで、twoview_recall（粒子別）と実視野で B' と比べる。
   - ML は保留。
+
+## 2026-12-13 20:08 JST — 計画: 重みつきの向きつき sf、最小 2 点、短い線用の帰無
+
+- module/seedfollow.py に opt-in の `Config.weighted` を足す。6 列目を重みとし、まとめた run ごとに足す。線の点数を W / w_mean に置き換え、連続版の Poisson の裾で採点する。既定の動作は変えない。
+- scripts/oriented_lines.py の変種は o2、o2w（画素数 n で重みづけ）、o2m2（最小 2 点）、o2wm2（両方）。
+- 帰無は rot15（従来）、rot5（5 µm タイル）、rot15shuf（rot15 のあと向きを点の間で入れ替え）の 3 つ。
+- B' は折れ線の長さの切り（results/line_null_rot から求めた BASE_CUTS）で、sf は SF_CUTS で比べる。
+- 入力は results/export_rich（110 事象）と results/twoview_recall_lines。
+- 出力は results/oriented_lines_v2/{tracks.csv, summary.txt}。旧 results/oriented_lines は残す。

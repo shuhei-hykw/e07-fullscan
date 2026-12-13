@@ -31,6 +31,12 @@ With ANG_TOL_DEG > 0 a point joins a tube only if its orientation is
 within ANG_TOL_DEG of the line's x, y direction, and the chance density
 is scaled by the matching fraction 2 * ANG_TOL_DEG / 180.
 
+Weights (optional): with WEIGHTED a sixth column is a per-hit weight
+(e.g. the occupied pixel count n), summed over each collapsed run. The
+line count n is then replaced by W / w_mean, the summed weight over
+the mean weight of all points, in the Poisson tail (continuous form,
+the regularised lower incomplete gamma). Calibrate the cut on a null.
+
 Output, like B' stage 1: one fitted segment (2 x 3, px / slice) per
 line, split at the worst point while the RMS tube-normalised residual
 exceeds SPLIT_RMS and both halves are at least SPLIT_MIN_UM long.
@@ -42,6 +48,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.ndimage import uniform_filter
 from scipy.spatial import cKDTree
+from scipy.special import gammainc
 from scipy.stats import poisson
 
 CELL_PX = 6.0
@@ -76,6 +83,7 @@ class Config:
   split_rms: float = 0.6
   split_min_um: float = 40.0
   ang_tol_deg: float = 0.0  # 0: ignore orientation columns
+  weighted: bool = False    # score by the summed column-6 weight
 
 
 def collapse(x):
@@ -127,6 +135,10 @@ class Finder:
     self.ang = None
     if cfg.ang_tol_deg > 0 and p.shape[1] >= 5:
       self.ang = 0.5 * np.arctan2(p[:, 4], p[:, 3]) % np.pi
+    self.wt = None
+    if cfg.weighted and p.shape[1] >= 6:
+      wt = p[:, 5] * run
+      self.wt = wt / max(wt.mean(), 1e-9)
     p = p[:, :3]
     self.p = p * self.um
     self.heavy = run >= cfg.heavy_run
@@ -257,7 +269,11 @@ class Finder:
     t = (q - m) @ v
     area_len = self._area(v) * np.ptp(t)
     lam = max(self.rho[chain].mean() * area_len, 1e-9)
-    p = poisson.sf(len(chain) - SEED_POINTS - 1, lam)
+    if self.wt is None:
+      p = poisson.sf(len(chain) - SEED_POINTS - 1, lam)
+    else:
+      k = self.wt[chain].sum() - SEED_POINTS
+      p = gammainc(k, lam) if k > 0 else 1.0
     # the same with heavy points only (long z runs); two tests
     n_h = int(self.heavy[chain].sum())
     lam_h = max(self.rho_h[chain].mean() * area_len, 1e-9)

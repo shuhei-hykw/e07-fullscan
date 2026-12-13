@@ -5,14 +5,18 @@ Per twoview event, the rich export (scripts/export_rich.py) of the
 twoview_recall.py window is cut to the elongated cells (cell elongation
 >= ELONG_MIN, i.e. oriented points) and seedfollow runs with the
 orientation gate (Config.ang_tol_deg) for every VARIANTS entry. The
-same runs on a null where every TILE_UM tile is rotated by a random
-angle about its centre, the cell orientations rotated with it.
+same runs on every NULLS entry: each tile (side in um) is rotated by
+a random angle about its centre, the cell orientations rotated with
+it, and with "shuf" the orientations are then permuted over the
+points (lines inside one tile do not survive that).
 
-Score cuts are set so that the null keeps at most N lines >= MIN_LEN_UM
-per window (N in CHANCE_PER_WINDOW); at each cut the per-track metrics
-of twoview_recall.score_tracks (x, y angle only) are written, with the
-plain sf lines of results/twoview_recall_lines at the rotate-null cuts
-of SF_CUTS for comparison.
+Score cuts are set per null so that it keeps at most N lines >=
+MIN_LEN_UM per window (N in CHANCE_PER_WINDOW); at each cut the
+per-track metrics of twoview_recall.score_tracks (x, y angle only) are
+written. The plain sf lines and the B' polylines of
+results/twoview_recall_lines at their rotate-null cuts (SF_CUTS on the
+score, BASE_CUTS on the length; results/line_null_rot) are added for
+comparison under the null name "rot15".
 
   python scripts/oriented_lines.py DATASET_DIR [...] --events-per-set 10
 """
@@ -45,30 +49,42 @@ ELONG_MIN = 0.5
 TILE_UM = 15.0
 MIN_LEN_UM = 20.0
 ANG_TOL_DEG = 15.0
-VARIANTS = {"o2": Config(ang_tol_deg=ANG_TOL_DEG),
-            "o3": Config(ang_tol_deg=ANG_TOL_DEG, w_xy_um=3.0)}
+SHORT_MIN_POINTS = 2
+VARIANTS = {
+  "o2": Config(ang_tol_deg=ANG_TOL_DEG),
+  "o2w": Config(ang_tol_deg=ANG_TOL_DEG, weighted=True),
+  "o2m2": Config(ang_tol_deg=ANG_TOL_DEG, min_points=SHORT_MIN_POINTS),
+  "o2wm2": Config(ang_tol_deg=ANG_TOL_DEG, weighted=True,
+                  min_points=SHORT_MIN_POINTS),
+}
+# name: (tile side um, permute orientations)
+NULLS = {"rot15": (15.0, False), "rot5": (5.0, False),
+         "rot15shuf": (15.0, True)}
 CHANCE_PER_WINDOW = (100, 30, 10, 3, 1)
 # plain sf cuts from the rotate null (results/line_null_rot, 10 events)
 SF_CUTS = {100: 8.22, 30: 13.05, 10: 17.4, 3: 23.64, 1: 28.0}
+# B' polyline length cuts (um) from the same null and windows
+BASE_CUTS = {100: 136.7, 30: 188.5, 10: 240.1, 3: 341.7, 1: 491.9}
 SEED = 20261213
 PROCS = 10
 
 
 def oriented_hits(ds, ev, c):
-  """0-based x, y, slice, cos 2a, sin 2a of the elongated cells in the
-  window around c (0-based)."""
+  """0-based x, y, slice, cos 2a, sin 2a, n of the elongated cells in
+  the window around c (0-based)."""
   h = np.load(RICH / f"{ds}_{ev}_rich.npy").astype(float)
   h[:, :3] -= _ORIGIN_OFFSET
   lo = np.maximum(c - tv.WINDOW_PX, 0.0)
   h = h[((h[:, :2] >= lo) & (h[:, :2] < c + tv.WINDOW_PX)).all(axis=1)]
   h = h[h[:, COL["cell_elong"]] >= ELONG_MIN]
   a = 2.0 * h[:, COL["cell_ang"]]
-  return np.c_[h[:, :3], np.cos(a), np.sin(a)]
+  return np.c_[h[:, :3], np.cos(a), np.sin(a), h[:, COL["n"]]]
 
 
-def rotate_tiles(x, rng, um):
-  """Rotate positions and orientations of every TILE_UM tile."""
-  t = TILE_UM / um[0]
+def rotate_tiles(x, rng, um, tile_um=TILE_UM, shuf=False):
+  """Rotate positions and orientations of every tile_um tile; with
+  shuf permute the orientations over the points afterwards."""
+  t = tile_um / um[0]
   key = np.floor(x[:, :2] / t).astype(np.int64)
   _, inv = np.unique(key, axis=0, return_inverse=True)
   ang = rng.uniform(0, 2 * np.pi, inv.max() + 1)[inv]
@@ -79,14 +95,19 @@ def rotate_tiles(x, rng, um):
   y[:, 1] = ctr[:, 1] + v[:, 0] * np.sin(ang) + v[:, 1] * np.cos(ang)
   a2 = np.arctan2(x[:, 4], x[:, 3]) + 2.0 * ang
   y[:, 3], y[:, 4] = np.cos(a2), np.sin(a2)
+  if shuf:
+    y[:, 3:5] = y[rng.permutation(len(y)), 3:5]
   return y
 
 
-def in_score(seg, c, um):
-  """(mask of segments with midpoint in the scored window, length um)."""
-  mid = seg.mean(axis=0)[:2].T
+def in_score(polys, c, um):
+  """(mask of lines with midpoint in the scored window, 3D length um)."""
+  if not polys:
+    return np.zeros(0, bool), np.zeros(0)
+  mid = np.array([(q[0, :2] + q[-1, :2]) / 2 for q in polys])
   ok = (np.abs(mid - c) < tv.SCORE_PX).all(axis=1)
-  length = np.linalg.norm((seg[1] - seg[0]).T * um, axis=1)
+  length = np.array([np.linalg.norm(np.diff(q * um, axis=0), axis=1).sum()
+                     for q in polys])
   return ok, length
 
 
@@ -98,20 +119,37 @@ def run_event(job):
   v0 = truth["vertices"][0]
   c = np.array([v0["col"], v0["row"]])
   x = oriented_hits(ds, ev.name, c)
-  null = rotate_tiles(x, np.random.default_rng(seed), um)
+  rng = np.random.default_rng(seed)
+  sets = {"real": x}
+  for k, (tile, shuf) in NULLS.items():
+    sets[k] = rotate_tiles(x, rng, um, tile, shuf)
   res = {}
   for name, cfg in VARIANTS.items():
-    for kind, h in (("real", x), ("null", null)):
-      res[name, kind] = Finder(h, cfg).segments()
+    for kind, h in sets.items():
+      seg, sig = Finder(h, cfg).segments()
+      res[name, kind] = (as_polys(seg), sig)
   sf = np.load(LINES / f"{ds}_{ev.name}_sf_poly.npz")
-  res["sf", "real"] = (sf["seg"], sf["sig"])
+  res["sf", "real"] = (as_polys(sf["seg"]), sf["sig"])
+  base = base_polys(ds, ev.name)
+  res["base", "real"] = (base, in_score(base, c, um)[1])
   print(f"{ds}/{ev.name}: {len(x)} oriented hits", flush=True)
   return ds, ev, c, um, res
 
 
-def score(truth, segs, c):
+def base_polys(ds, ev):
+  """B' polylines (k x 3, px / slice) of the event."""
+  z = np.load(LINES / f"{ds}_{ev}_base_poly.npz")
+  return [q for q in np.split(z["xyz"], np.cumsum(z["n"])[:-1])
+          if len(q) >= 2]
+
+
+def as_polys(seg):
+  """Segments (2, 3, M) as a list of 2 x 3 polylines."""
+  return [seg[:, :, j] for j in range(seg.shape[2])]
+
+
+def score(truth, polys, c):
   t = dict(truth, physical_dz_um=1e-9)       # x, y angle only
-  polys = [segs[:, :, j] for j in range(segs.shape[2])]
   return tv.score_tracks(t, polys, np.zeros((0, 3)), c - tv.SCORE_PX,
                          c + tv.SCORE_PX)
 
@@ -131,36 +169,41 @@ def main() -> int:
   with ProcessPoolExecutor(PROCS) as pool:
     out = list(pool.map(run_event, jobs))
   n_win = len(out)
-  cuts = {("sf", n): k for n, k in SF_CUTS.items()}
+  cuts = {("sf", "rot15", n): k for n, k in SF_CUTS.items()}
+  cuts.update({("base", "rot15", n): k for n, k in BASE_CUTS.items()})
   for name in VARIANTS:
-    sc = []
-    for _, _, c, um, res in out:
-      seg, sig = res[name, "null"]
-      ok, length = in_score(seg, c, um)
-      sc += list(sig[ok & (length >= MIN_LEN_UM)])
-    sc = np.sort(sc)[::-1]
-    for n in CHANCE_PER_WINDOW:
-      k = n * n_win
-      cuts[name, n] = sc[k] if k < len(sc) else -np.inf
+    for null in NULLS:
+      sc = []
+      for _, _, c, um, res in out:
+        polys, sig = res[name, null]
+        ok, length = in_score(polys, c, um)
+        sc += list(sig[ok & (length >= MIN_LEN_UM)])
+      sc = np.sort(sc)[::-1]
+      for n in CHANCE_PER_WINDOW:
+        k = n * n_win
+        cuts[name, null, n] = sc[k] if k < len(sc) else -np.inf
   rows = []
   for ds, ev, c, um, res in out:
     truth = json.loads((ev / "truth.json").read_text())
-    for (name, n), cut in cuts.items():
-      seg, sig = res[name, "real"]
-      sel = seg[:, :, sig >= cut]
+    for (name, null, n), cut in cuts.items():
+      polys, sig = res[name, "real"]
+      sel = [q for q, k in zip(polys, sig) if k >= cut]
       ok, length = in_score(sel, c, um)
       for r in score(truth, sel, c):
-        r.update(dataset=ds, event=ev.name, method=name, chance=n,
-                 cut=cut, lines=int((ok & (length >= MIN_LEN_UM)).sum()))
+        r.update(dataset=ds, event=ev.name, method=name, null=null,
+                 chance=n, cut=cut,
+                 lines=int((ok & (length >= MIN_LEN_UM)).sum()))
         rows.append(r)
   d = pd.DataFrame(rows)
   d.to_csv(args.out / "tracks.csv", index=False)
-  g = d.groupby(["method", "chance"])
+  g = d.groupby(["null", "method", "chance"])
   text = f"{n_win} events; rec_clean, x, y angle; cut per chance level\n"
   text += g.agg(cut=("cut", "first"), rec=("rec", "mean"),
                 clean=("rec_clean", "mean"),
-                ctl=("rec_ctl", "mean")).round(3).to_string() + "\n\n"
-  text += d.pivot_table(index=["method", "chance"], columns="name",
+                ctl=("rec_ctl", "mean"),
+                lines=("lines", "mean")).round(3).to_string() + "\n\n"
+  text += d.pivot_table(index=["null", "method", "chance"],
+                        columns="name",
                         values="rec_clean").round(2).to_string() + "\n"
   print(text, end="")
   (args.out / "summary.txt").write_text(text)

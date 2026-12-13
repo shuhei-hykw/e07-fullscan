@@ -415,6 +415,17 @@ writes the production hits with per-hit shape columns
 (`export_hits_grid(rich=True)`: component id and size, component and
 cell orientation and elongation, intensity), and `rich_hit_snr.py`
 measures the oriented hit statistics on the same truth pieces.
+`oriented_lines.py` runs `sf` with the orientation gate
+(`Config.ang_tol_deg`; optional `Config.weighted` scores by the summed
+pixel count, `min_points` 2 admits short prongs) on the elongated
+cells of the rich export, sets the score cuts on rotation nulls
+(15 um or 5 um tiles, optionally with permuted orientations) at N
+chance lines per window, and compares with plain `sf` and B' at their
+rotate-null cuts. `long_tube_snr.py` is the upper bound with the path
+known: hits in a tube along the 3D truth path over 25 / 50 / 100 um
+pieces against null pieces away from the signal (`--side`: side-tube
+subtraction, `--null-rotate`: rotated-tile null, `--cover`: occupied
+2 um path bins instead of the hit count).
 
 ```bash
 D=../e07-g4-hypernuclei/data/images
@@ -424,6 +435,11 @@ python scripts/export_rich.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --events-per-set 10
 python scripts/rich_hit_snr.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --events-per-set 10
+python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
+  $D/twoview_v26_nagara80_A --events-per-set 1000 \
+  --out results/oriented_lines_v2
+python scripts/long_tube_snr.py $D/twoview_v26_nagara30_A \
+  $D/twoview_v26_nagara80_A --null-rotate --cover
 python scripts/twoview_recall.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --settings base:1 oracle:0 sf:-1
 python scripts/line_truth_stats.py $D/twoview_v26_nagara30_A \

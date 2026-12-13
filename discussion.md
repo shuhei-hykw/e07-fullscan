@@ -3694,3 +3694,17 @@ denoising)
   - Then compare with B' in twoview_recall (per particle) and on real
     views.
   - ML on hold.
+
+## 2026-12-13 20:08 JST — plan: weighted oriented sf, minimum 2 points, short-line nulls
+
+- module/seedfollow.py: opt-in `Config.weighted` (sixth hit column =
+  weight, summed per collapsed run; the line count becomes W / w_mean
+  in a continuous Poisson tail). Default behaviour unchanged.
+- scripts/oriented_lines.py: variants o2, o2w (weighted by the pixel
+  count n), o2m2 (min_points 2), o2wm2 (both); nulls rot15 (as before),
+  rot5 (5 um tiles) and rot15shuf (rot15 plus orientations permuted
+  over the points); B' added by polyline length cuts (BASE_CUTS from
+  results/line_null_rot), sf by SF_CUTS.
+- Input: results/export_rich (110 events), results/twoview_recall_lines.
+  Output: results/oriented_lines_v2/{tracks.csv, summary.txt}. The old
+  results/oriented_lines stays.
