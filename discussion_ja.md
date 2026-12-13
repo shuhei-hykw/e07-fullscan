@@ -3214,3 +3214,32 @@ Fable の助言（下の 2 点）に従った。
     - rot15 の切りを実視野で校正する。
     - segment_repro で、再現を帰無・対照と比べる。
     - twoview の A／B 側から ε を測る。
+
+## 2026-12-13 21:25 JST — 計画: 実視野での o2（real_oriented_repro.py）
+
+- Fable も同意した。線探しは o2 にする。短い枝は、後で頂点に条件づけた探索に回す（重みはそこで試し直す）。
+- 新しく scripts/real_oriented_repro.py を作る。対象は VX/VY 21〜23。VX22VY22 は分類器のラベルに使ったので除く。
+  - extract: rich export を results/real_oriented/<stem>_rich.npy に書く。最初の 3 列を results/segment_eval/<stem>_hits.npy と照合する。
+  - lines: o2 を実データと rot15 帰無で回し、視野ごとの計算時間とともに <stem>_lines.npz に書く。
+  - score: 全視野をまとめた帰無から、twoview の窓の面積あたり N 本の切りを 1 つ決める（長短は別）。視野ごとのばらつきも報告する。segment_repro の照合で、実・帰無・ずらした対照の再現を長さの階級別に出し、repro.csv と summary.txt に書く。
+- そのあと、同じ切りで twoview の A／B 側の ε を測る。
+
+## 2026-12-13 21:15 JST — 注記: 上の 4 項目の時刻
+
+- 上の 20:40、21:00、21:15、21:25 JST の見出しは、時計を確かめずに書いた。実際には、この順に 20:30〜21:15 JST ごろに書いた。内容は変わらない。
+- 計画: ε を測るため、twoview の B 側（twoview_v26_nagara{30,80}_B、110 事象）の rich export を results/export_rich に作る。
+
+## 2026-12-13 21:36 JST — 結果: 実視野での o2、twoview A／B からの ε
+
+- results/real_oriented（8 視野）:
+  - 全視野をまとめた rot15 の切りで、N = 10 のとき、1 窓あたり実 168 本、帰無 20 本（視野ごとの幅は 17〜24 本）。
+  - 計算時間は 1 視野 16 秒。
+  - 再現 R（N = 10）は、20〜50 µm .46、50〜100 µm .55、100 µm 以上 .65。対照は ≤.012、帰無はほぼ 0。
+- results/twoview_epsilon（同じ切りと照合。B を A の座標に写した）:
+  - 信号の ε は .68、.85、.89。
+  - 同じ画像の背景の線は .46、.58、.64 で、実視野と一致した。
+  - 純度 (R−c)/(ε−c) は .64〜.74。偶然は ≤12 %。
+- o2 の 50 µm 以上の線の上の hit の比較（合成の信号 対 実物の背景）:
+  - hit/µm 1.84 対 1.71、n 15 対 13。
+  - 細長い割合 .73 対 .77、向きがそろう割合 .47 対 .47。
+- 注記: results/oriented_lines_realcut_B/lines の B 側の線を、results/oriented_lines_realcut/lines にシンボリックリンクした。

@@ -426,6 +426,15 @@ known: hits in a tube along the 3D truth path over 25 / 50 / 100 um
 pieces against null pieces away from the signal (`--side`: side-tube
 subtraction, `--null-rotate`: rotated-tile null, `--cover`: occupied
 2 um path bins instead of the hit count).
+`real_oriented_repro.py` runs `o2` on real full-scan views (VX/VY
+21-23; `extract`, `lines`, `score`): one score cut from the pooled
+rot15 null of all views, then reproduction by the overlapping view
+with segment_repro's matching (real, null and shifted control); the
+cuts go to `results/real_oriented/cuts.json`. `oriented_lines.py
+--fixed-cuts cuts.json --save-lines` applies them to the twoview A and
+B sides, and `twoview_epsilon.py` measures the reproduction of signal
+lines from A to B (epsilon, the ceiling for the real-view reproduction)
+and of the real background lines in the same images.
 
 ```bash
 D=../e07-g4-hypernuclei/data/images
@@ -440,6 +449,13 @@ python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
   --out results/oriented_lines_v2
 python scripts/long_tube_snr.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --null-rotate --cover
+python scripts/real_oriented_repro.py extract   # then lines, score
+python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
+  $D/twoview_v26_nagara80_A --events-per-set 1000 --variants o2 \
+  --fixed-cuts results/real_oriented/cuts.json --save-lines \
+  --out results/oriented_lines_realcut   # and the _B sides
+python scripts/twoview_epsilon.py $D/twoview_v26_nagara30_A \
+  $D/twoview_v26_nagara80_A
 python scripts/twoview_recall.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --settings base:1 oracle:0 sf:-1
 python scripts/line_truth_stats.py $D/twoview_v26_nagara30_A \

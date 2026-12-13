@@ -3750,3 +3750,41 @@ denoising)
   real views (rich export of VX/VY 21-23, rot15 cut calibrated on the
   real views, segment_repro reproduction vs null and control, epsilon
   from the twoview A / B sides). Asked Fable.
+
+## 2026-12-13 21:25 JST — plan: o2 on real views (real_oriented_repro.py)
+
+- Fable agrees: o2 is the line finder; short prongs go to a later
+  vertex-conditioned search (where the weights may be retried).
+- New scripts/real_oriented_repro.py on VX/VY 21-23 (VX22VY22 skipped:
+  classifier labels). extract: rich export -> results/real_oriented/
+  <stem>_rich.npy (first 3 columns checked against results/
+  segment_eval/<stem>_hits.npy). lines: o2 on real and rot15 null,
+  with run time per view -> <stem>_lines.npz. score: one pooled cut
+  over all views at N chance lines per twoview window area (long and
+  short separately), per-view spread reported; segment_repro matching
+  of real, null and shifted control per length bin -> repro.csv,
+  summary.txt. Then epsilon on twoview A / B with the same cut.
+
+## 2026-12-13 21:15 JST — note: times of the four entries above
+
+- The headers 20:40, 21:00, 21:15 and 21:25 JST above were written
+  without checking the clock; they were in fact written between about
+  20:30 and 21:15 JST, in that order. Content unchanged.
+- Plan: rich export of the twoview B side (results/export_rich,
+  twoview_v26_nagara{30,80}_B, 110 events) for epsilon.
+
+## 2026-12-13 21:36 JST — result: o2 on real views, epsilon from twoview A / B
+
+- results/real_oriented (8 views): pooled rot15 cut, N = 10: 168 real
+  vs 20 null lines per window (views 17-24); 16 s per view.
+  Reproduction R (N = 10): 20-50 um .46, 50-100 um .55, >= 100 um .65;
+  control <= .012, null ~0.
+- results/twoview_epsilon (same cut and matching, B mapped to A):
+  signal epsilon .68 / .85 / .89; background lines in the same images
+  .46 / .58 / .64 (agree with the real views). Purity (R-c)/(eps-c)
+  .64-.74; chance <= 12 %.
+- Synthetic signal vs real background hits on o2 lines >= 50 um: hits
+  per um 1.84 vs 1.71, n 15 vs 13, elongated .73 vs .77, aligned .47
+  vs .47.
+- Note: the B-side lines of results/oriented_lines_realcut_B/lines are
+  symlinked into results/oriented_lines_realcut/lines.

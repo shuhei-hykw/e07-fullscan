@@ -117,7 +117,7 @@ def in_score(polys, c, um):
 
 
 def run_event(job):
-  ds, ev, seed = job
+  ds, ev, seed, names, nulls, refs, save = job
   truth = json.loads((ev / "truth.json").read_text())
   um = np.array([truth["pixel_um"], truth["pixel_um"],
                  truth["physical_dz_um"]])
@@ -126,17 +126,22 @@ def run_event(job):
   x = oriented_hits(ds, ev.name, c)
   rng = np.random.default_rng(seed)
   sets = {"real": x}
-  for k, (tile, shuf) in NULLS.items():
-    sets[k] = rotate_tiles(x, rng, um, tile, shuf)
+  for k in nulls:
+    sets[k] = rotate_tiles(x, rng, um, *NULLS[k])
   res = {}
-  for name, cfg in VARIANTS.items():
+  for name in names:
+    cfg = VARIANTS[name]
     for kind, h in sets.items():
       seg, sig = Finder(h, cfg).segments()
       res[name, kind] = (as_polys(seg), sig)
-  sf = np.load(LINES / f"{ds}_{ev.name}_sf_poly.npz")
-  res["sf", "real"] = (as_polys(sf["seg"]), sf["sig"])
-  base = base_polys(ds, ev.name)
-  res["base", "real"] = (base, in_score(base, c, um)[1])
+      if save is not None and kind == "real":
+        np.savez_compressed(save / f"{ds}_{ev.name}_{name}.npz",
+                            seg=seg, sig=sig)
+  if refs:
+    sf = np.load(LINES / f"{ds}_{ev.name}_sf_poly.npz")
+    res["sf", "real"] = (as_polys(sf["seg"]), sf["sig"])
+    base = base_polys(ds, ev.name)
+    res["base", "real"] = (base, in_score(base, c, um)[1])
   print(f"{ds}/{ev.name}: {len(x)} oriented hits", flush=True)
   return ds, ev, c, um, res
 
@@ -191,21 +196,40 @@ def main() -> int:
   ap.add_argument("datasets", type=Path, nargs="+")
   ap.add_argument("--events-per-set", type=int, default=10)
   ap.add_argument("--out", type=Path, default=OUT)
+  ap.add_argument("--variants", nargs="+", default=list(VARIANTS))
+  ap.add_argument("--save-lines", action="store_true",
+                  help="write <out>/lines/<ds>_<ev>_<variant>.npz")
+  ap.add_argument("--fixed-cuts", type=Path, default=None,
+                  help="JSON {variant: {N: [long, short]}}: use these "
+                  "cuts (null name 'fixed'), run no null, no sf / B'")
   args = ap.parse_args()
+  fixed = (json.loads(args.fixed_cuts.read_text()) if args.fixed_cuts
+           else None)
+  nulls = [] if fixed else list(NULLS)
+  save = args.out / "lines" if args.save_lines else None
+  if save is not None:
+    save.mkdir(parents=True, exist_ok=True)
   args.out.mkdir(parents=True, exist_ok=True)
   jobs = []
   for d in args.datasets:
     evs = sorted(e for e in d.glob("ev*") if e.is_dir())
-    jobs += [(d.name, e, SEED + i) for i, e in
+    jobs += [(d.name, e, SEED + i, args.variants, nulls, not fixed, save)
+             for i, e in
              enumerate(evs[:args.events_per_set])]
   with ProcessPoolExecutor(PROCS) as pool:
     out = list(pool.map(run_event, jobs))
   n_win = len(out)
-  cuts = {("sf", "rot15", n): (k, np.inf) for n, k in SF_CUTS.items()}
-  cuts.update({("base", "rot15", n): (k, np.inf)
-               for n, k in BASE_CUTS.items()})
-  for name in VARIANTS:
-    for null in NULLS:
+  cuts = {}
+  if fixed:
+    cuts = {(name, "fixed", int(n)): tuple(v)
+            for name, cn in fixed.items() if name in args.variants
+            for n, v in cn.items()}
+  else:
+    cuts = {("sf", "rot15", n): (k, np.inf) for n, k in SF_CUTS.items()}
+    cuts.update({("base", "rot15", n): (k, np.inf)
+                 for n, k in BASE_CUTS.items()})
+  for name in args.variants:
+    for null in nulls:
       sc = ([], [])
       for _, _, c, um, res in out:
         polys, sig = res[name, null]
@@ -219,7 +243,8 @@ def main() -> int:
                                     for v in sc)
   cnt = []
   for (name, null, n), cut in cuts.items():
-    kinds = ("real",) if name in ("sf", "base") else ("real", null)
+    kinds = (("real",) if name in ("sf", "base") or null == "fixed"
+             else ("real", null))
     for kind in kinds:
       for _, _, c, um, res in out:
         polys, sig = res[name, kind]
