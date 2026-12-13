@@ -79,6 +79,7 @@ A_METHODS = ("A", "A3d")
 # within HIT_R_PX / Z_TOL_SLICES of it -- the best a line stage could
 # do with these hits, under the same scoring.
 ORACLE = "oracle"
+SEG1 = "seg1"          # B' stage-1 segments (name prefix)
 
 
 def densify(polys):
@@ -348,7 +349,11 @@ def run_event(job):
     else:
       args = SimpleNamespace(xy_scale=s, z_scale=None)
       sr.WORKERS = DET_WORKERS
-      _, polys = sr.run_bprime(xw, args)
+      seg, polys = sr.run_bprime(xw, args)
+      if name.startswith(SEG1):
+        # Stage-1 segments only, as 2-point polylines
+        seg = np.asarray(seg)          # (endpoint, xyz, segment)
+        polys = [seg[:, :, i] for i in range(seg.shape[2])]
       polys = [p + sh - _ORIGIN_OFFSET for p in polys]
       np.savez_compressed(
         fp, xyz=np.concatenate(polys) if polys else np.zeros((0, 3)),

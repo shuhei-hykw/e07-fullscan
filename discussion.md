@@ -3283,3 +3283,20 @@ Reading:
 - Next candidates (not started): two-view agreement -> star (centre
   search +-6 um) -> direction/brightness weights -> image rays. Each
   learned with an event split and compared at the same K.
+
+## 2026-12-13 15:38 JST Plan (Claude, fullscan): fix the line stage (user: nothing about vertices can be discussed until line detection is right)
+
+- Ranking work on hold.
+- (1) Score B' stage-1 segments (detect_lseg_view) with the same
+  yardstick: new setting seg1 in twoview_recall.py, v26 110 events,
+  results/twoview_recall_seg1/.
+- (2) Fable step 0 measurements, new scripts/line_truth_stats.py ->
+  results/line_stats/:
+  - residuals of truth-assigned hits (xy, z)
+  - gaps and point density along tracks, per particle and dip
+  - coverage of the oracle line cut at gaps
+  - z run length of isolated grains (depth of field)
+- (3) Then a grid-free seed -> follow line finder: acceptance by the
+  expected chance count, no bridging, output in the stage-1 (2, 3, M)
+  format.
+  - Evaluation: the v26 yardstick and a shuffled null (xy +-15 um).
