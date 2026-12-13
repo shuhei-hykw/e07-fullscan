@@ -3300,3 +3300,48 @@ Reading:
   expected chance count, no bridging, output in the stage-1 (2, 3, M)
   format.
   - Evaluation: the v26 yardstick and a shuffled null (xy +-15 um).
+
+## 2026-12-13 15:47 JST Correction and results (Claude, fullscan): one-slice z offset; line-stage step 0
+
+Correction:
+- Export hits are 1-based in x, y and slice.
+- Today's star_score / star_at_cands / cand_ceiling / line_truth_stats
+  subtracted the origin from x, y only, so z was off by one slice
+  (4 um).
+- twoview_recall.py subtracts it from all three and is correct.
+- Fixed and rerun. The conclusions stand:
+  - Tiers: T1 82, T2 105, T3 150. Events with a T1/T2 vertex: 99/110.
+  - Candidate stage (6 um, event level): A + B' top 770 .44 (control
+    .12); top 3000 .73 (.17).
+  - Darkness alone: .00 at top 2 per view, .22 at 256.
+  - The star features' in-window gain at top 16 drops to +.01-+.09
+    (t10_s2nc +.09 [+.01, +.17]).
+
+Step 0 (new scripts/line_truth_stats.py, 863 v26 tracks,
+results/line_stats/):
+- xy residual of hits within 5 um of a track, median / 68 % / 90 %:
+  1.6 / 2.8 / 4.3 um (control 3.0 / 3.7 / 4.7). The true-track hit
+  width is sigma ~1-1.5 um.
+- z residual is nearly flat over +-3 slices, even for hits within
+  1.5 um in xy; mean offset -0.03 slice.
+  - Heavy-track hits appear +-2-3 slices (+-8-12 um) around the true
+    z (depth of field and blooming).
+  - A single hit's z carries almost no position information.
+- Run lengths of consecutive slices in one cell:
+  - Isolated grains: 1 slice 73 %, 2 slices 21 %.
+  - Track runs: 1 slice 36 %, with a 2-5 % tail at >= 8 slices.
+- Gaps:
+  - Heavy fragments (alpha, triton, hypernuclei): hits .95-1.00, almost
+    no gaps.
+  - pi-: hits .35, mean max gap 21 um. proton: .64 and 21 um.
+- Oracle-line coverage cut at gaps:
+
+| gap allowed | 4 um | 10 um | 20 um | 30 um | none |
+|---|---|---|---|---|---|
+| all | .73 | .76 | .80 | .83 | .89 |
+| pi- | .33 | .43 | .54 | .64 | .77 |
+| proton | .64 | .68 | .72 | .76 | .86 |
+
+  - The pi- oracle .76 relies on bridging gaps. If only gaps <= 10 um
+    may be crossed, its ceiling is about .43.
+- Scoring of B' stage-1 segments alone (seg1) is still running.

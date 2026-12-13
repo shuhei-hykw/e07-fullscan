@@ -226,7 +226,7 @@ def run_event(job):
   truth = json.loads((ev / "truth.json").read_text())
   x = np.load(HITS / f"{ev.parent.name}_{ev.name}_hits.npy")
   x = x.astype(float)
-  x[:, :2] -= _ORIGIN_OFFSET
+  x -= _ORIGIN_OFFSET          # export hits are 1-based in x, y, slice
   v0 = truth["vertices"][0]
   c = np.array([v0["col"], v0["row"]])
   x = x[(np.abs(x[:, :2] - c) < tv.WINDOW_PX).all(axis=1)]

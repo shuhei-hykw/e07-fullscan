@@ -100,7 +100,7 @@ def main() -> int:
       v0 = truth["vertices"][0]
       c = np.array([v0["col"], v0["row"]])
       x = np.load(ss.HITS / f"{ds}_{ev}_hits.npy").astype(float)
-      x[:, :2] -= _ORIGIN_OFFSET
+      x -= _ORIGIN_OFFSET          # export hits are 1-based in x, y, slice
       x = x[(np.abs(x[:, :2] - c) < tv.WINDOW_PX).all(axis=1)]
       hum = ss.collapse(x) * um
       p = g[["vx_px", "vy_px", "slice"]].to_numpy() * um
