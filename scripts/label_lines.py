@@ -11,12 +11,18 @@ support. Strata (n each), drawn without replacement, plate-distinct
          the shortest bin also by score (hi: passes N = 10; mid: N = 30
          but not N = 10). Longer lines nearly all pass N = 10, so they
          have no mid cell.
-  edge   own border < EDGE_PX, score hi, by the neighbour seeing it in
-         its interior or not
+  edge   own border < EDGE_PX, score hi: the neighbour sees it in its
+         interior with low / high support (N_EDGE each), or near its
+         border too (N_EDGE_BOTH)
   sub    interior, shortest bin, under the N = 30 cut
   decoy  rot15 null segments of the same views, interior of their own
          view, shortest bin, over the N = 30 cut (null segments that
          long hardly exist, so decoys test the shortest bin only)
+  shift  real interior lines of the longer bins moved to a random
+         place of the same view (length, direction, slices and crop
+         size kept): the "a long line is drawn" yes-rate
+practice PRACTICE further interior lines, rendered apart (practice/),
+         not scored
 REPEATS crops are shown again under new ids at least REPEAT_GAP later.
 key.csv (never shown to the labeller) holds stratum, population count
 of the stratum (for weighting), view, segment, score, support.
@@ -63,7 +69,11 @@ EDGE_PX = 300
 LEN_BINS_UM = (20.0, 50.0, 100.0, np.inf)
 SUPPORT_CUT = 0.5
 N_INT = 15               # per interior cell (8)
-N_EDGE = 20              # per edge cell (2)
+N_EDGE = 15              # per edge cell with the neighbour interior (2)
+N_EDGE_BOTH = 10
+N_SHIFT = 12
+SHIFT_MARGIN_PX = 100    # shifted line kept this far inside the image
+PRACTICE = 5
 N_SUB = 20
 N_DECOY = 40
 REPEATS = 20
@@ -124,6 +134,28 @@ def null_population(views):
   return t[t.edge_px >= EDGE_PX]
 
 
+def shifted(c, rng):
+  """Lines moved to a random place of the same view (direction, length
+  and slices kept), SHIFT_MARGIN_PX inside the image. A small
+  perpendicular shift would leave the source track beside the rails."""
+  c = c.copy()
+  d = np.c_[c.x1 - c.x0, c.y1 - c.y0] / 2
+  lo = SHIFT_MARGIN_PX + np.abs(d)
+  hi = sr.IMAGE_PX - lo
+  ok = (hi > lo).all(axis=1)
+  c, d, lo, hi = c[ok], d[ok], lo[ok], hi[ok]
+  mid = lo + rng.random(lo.shape) * (hi - lo)
+  old = np.c_[(c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2]
+  du = (mid - old) @ sr.PX_TO_UM.T       # the same move on the plate
+  for e, sgn in (("0", -1), ("1", 1)):
+    c["x" + e] = mid[:, 0] + sgn * d[:, 0]
+    c["y" + e] = mid[:, 1] + sgn * d[:, 1]
+    c["ux" + e] += du[:, 0]
+    c["uy" + e] += du[:, 1]
+  c["kind"] = "shift"
+  return c
+
+
 class Drawn:
   """Plate-distinct draws: no two midpoints within DISTINCT_UM."""
 
@@ -167,13 +199,20 @@ def cmd_sample(args):
                                         sup) & m[inner.index]]
         d.draw(c, N_INT, rng, f"int_L{lb}_S{int(sup)}_{sc}", out)
   edge = t[(t.edge_px < EDGE_PX) & hi]
-  for far in (False, True):
-    c = edge[(edge.edge_other_px >= EDGE_PX) == far]
-    d.draw(c, N_EDGE, rng, f"edge_other{'In' if far else 'Edge'}", out)
+  far = edge[(edge.edge_other_px >= EDGE_PX) & edge.orepro.notna()]
+  for sup in (False, True):
+    c = far[(far.orepro >= SUPPORT_CUT) == sup]
+    d.draw(c, N_EDGE, rng, f"edge_otherIn_S{int(sup)}", out)
+  d.draw(edge[edge.edge_other_px < EDGE_PX], N_EDGE_BOTH, rng,
+         "edge_otherEdge", out)
   d.draw(inner[sub[inner.index] & (inner.lbin == 0)], N_SUB, rng, "sub",
          out)
   n = null_population(sorted(t.view.unique()))
   d.draw(n[n.lbin == 0], N_DECOY, rng, "decoy_L0", out)
+  d.draw(shifted(inner[(inner.lbin > 0) & hi[inner.index]], rng),
+         N_SHIFT, rng, "shift", out)
+  prac = []
+  d.draw(inner[hi[inner.index]], PRACTICE, rng, "practice", prac)
   key = pd.DataFrame(out).drop(columns=["Index"])
   key = key.sample(frac=1.0, random_state=SEED).reset_index(drop=True)
   rep = key[~key.stratum.str.startswith("decoy")].sample(
@@ -198,6 +237,9 @@ def cmd_sample(args):
   if (args.out / "key.csv").exists() and not args.force:
     raise SystemExit("key.csv exists; --force to redraw")
   k.to_csv(args.out / "key.csv", index=False)
+  p = pd.DataFrame(prac).drop(columns=["Index"])
+  p["crop_id"] = [f"p{i + 1}" for i in range(len(p))]
+  p.to_csv(args.out / "practice_key.csv", index=False)
   print(f"{len(k)} crops ({len(key)} distinct, {REPEATS} repeats); "
         "strata counts written to key.csv (not shown)")
 
@@ -277,9 +319,12 @@ def render_view(job):
 
 
 def cmd_render(args):
-  key_path = args.out / "key.csv"
+  _render(args.out / "key.csv", args.out / "crops")
+  _render(args.out / "practice_key.csv", args.out / "practice")
+
+
+def _render(key_path, crops):
   key = pd.read_csv(key_path, dtype={"crop_id": str, "repeat_of": str})
-  crops = args.out / "crops"
   crops.mkdir(parents=True, exist_ok=True)
   sha = hashlib.sha256(key_path.read_bytes()).hexdigest()
   stamp = crops / KEY_STAMP

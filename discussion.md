@@ -3841,3 +3841,46 @@ denoising)
   border distance. Extra strata: about 20 lines under the N = 100 cut, and
   optionally 10 to 15 known v26 signal lines. Analysis fixed before reading
   answers. Key kept local only.
+
+## 2026-12-14 00:18 JST — Pilot passed; full run started; labelling design and analysis fixed before any answer
+
+- Pilot (results/fullscan_oriented_pilot, 20 views):
+  - Real lines and rich exports are identical to results/real_oriented.
+  - Stop and resume work.
+  - Memory: 28 GB RAM and 9.3 GB GPU with 20 spawn workers.
+  - The per-view checks are uniform over the plate.
+- Full run started at 00:09 (results/fullscan_oriented, commit ea3a521, about 6 h).
+- New: fullscan_oriented.py support (real-view hit support, pair depth offset).
+  - Pilot interior: orepro median .61, control .034, share < .5 .30, matching twoview's .30.
+- Labelling set (scripts/label_lines.py; results/label_lines/key.csv kept local, never shown):
+  - Interior: 8 cells × 15.
+    - 20–50 µm: support (< / ≥ .5) × score (hi passes N10; mid passes N30 but not N10).
+    - 50–100 and ≥ 100 µm: by support only, since long lines nearly all pass N10.
+  - Edge (own border < 300 px), 40 lines:
+    - neighbour interior with low support, 15;
+    - neighbour interior with high support, 15;
+    - neighbour border too, 10.
+  - Sub (20–50 µm, under the N30 cut): 20.
+  - Decoys:
+    - rot15 null at N30, 20–50 µm only (long null lines hardly exist), 40;
+    - real long lines moved to a random place in the same view ("shift"), 12.
+  - 20 repeats at least 50 crops apart.
+  - 5 practice crops, rendered apart and not scored.
+  - All lines plate-distinct by 30 µm; views with training labels are excluded.
+- Analysis, fixed now:
+  - P_track counts "track" and "track_overrun" as real; P_clean counts "track" only.
+  - Each is given three ways: strict lower ("unclear" counted false), central ("unclear" dropped), strict upper ("unclear" counted real).
+  - The "unclear" share is reported per stratum; strata above .2 are read weakly.
+  - Purity is weighted by the population count of each stratum:
+    - N10 uses the hi cells; N30 uses the hi and mid cells.
+    - Lines under 20 µm are out of scope.
+  - Intervals are Jeffreys per stratum; the weighted sum is combined by Beta draws.
+  - Decoy yes-rate f (null and shift apart):
+    - if f ≤ .1, report it beside the purity, uncorrected;
+    - if f > .1, the primary value is the corrected p = (p_obs − f)/(1 − f), with a reliability note.
+  - The edge strata are compared with the interior weighted to the same length mix.
+  - The support effect is the purity at low vs high support; differences under about .25 are not resolvable.
+  - If repeat agreement is below .8, the errors are widened.
+  - Prediction: the central interior P_track is near .8–.9. It is confirmed if the interval overlaps .75–.95.
+    - Lower would mean reproducing fakes, such as blob joins.
+    - Higher would mean epsilon was overestimated.
