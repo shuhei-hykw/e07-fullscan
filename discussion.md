@@ -3802,3 +3802,19 @@ denoising)
   signal .87; along o2 lines >= 50 um signal median .985, background
   median .82 (bimodal). Purity with eps_chance .07: .64 / .62 / .70
   (lower-side estimate; eps likely a bit high).
+
+## 2026-12-13 22:05 JST — result: non-reproduced lines sit at the view border
+
+- scripts/twoview_hit_support.py (new) -> results/twoview_hit_support.
+  Orientation-matched hit support (control .03): background lines are
+  bimodal, the low mode at the border (share < .5: .83 within 100 px,
+  .23 at 300-600 px); signal lines do not degrade at the border
+  (synthetic lacks border degradation). Interior pass at >= .5:
+  background .77, signal .86.
+- Line R by border distance: real views .29 / .49 / .68, twoview
+  background .24 / .42 / .64, signal .88 / .68 / .74. Interior purity
+  ~.8-.9 (+-.1). Border lines: real one-sided or border fakes, open;
+  operationally use lines detected > 300 px from their own border.
+- Fable agrees to report; next (user approval needed): blind human
+  labelling with decoys and a border stratum; full 2,000-view run at
+  N = 100 saving score, border distance and the rich export.

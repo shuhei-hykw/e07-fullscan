@@ -59,6 +59,7 @@ HASH_A, HASH_B, HASH_C = 12.9898, 78.233, 43758.5453
 LOOSE_N = 100            # chance level of the loose cut on the other view
 KINDS = ("real", "null", "pnull")
 SCORE_Q = 4
+EDGE_BINS_PX = (0, 100, 300, 600, 2048)
 _CLF = None
 
 
@@ -211,6 +212,13 @@ def score(args):
                   observed=True)
   tab = g.agg(lines=("repro", "size"), repro=("repro", "mean"),
               control=("control", "mean")).round(3).to_string()
+  e = out[(out.len_um >= ol.MIN_LEN_UM) & (out.match == "same")].copy()
+  e["edge"] = pd.cut(np.minimum(e.edge_a, e.edge_b), EDGE_BINS_PX)
+  tab += "\n\nlines >= MIN_LEN_UM by distance to the nearer border\n"
+  tab += e.groupby(["method", "chance", "kind", "edge"],
+                   observed=True).agg(lines=("repro", "size"),
+                                      repro=("repro", "mean")).round(3
+                                      ).to_string()
   # by score quartile of the real lines >= MIN_LEN_UM (same match)
   r = out[(out.kind == "real") & (out.len_um >= ol.MIN_LEN_UM)].copy()
   r["score_q"] = r.groupby(["method", "chance", "match"]).score.transform(
@@ -227,6 +235,11 @@ def score(args):
   text = "\n".join(text) + "\n\n" + tab + "\n"
   print(text, end="")
   (OUT / "summary.txt").write_text(text)
+
+
+def edge_px(xy):
+  """Distance (px) of a point to the nearest image border."""
+  return float(min(xy.min(), (sr.IMAGE_PX - 1 - xy).min()))
 
 
 def repro_rows(src_sel, dst_sel, geo, d, name, n, kind, match):
@@ -251,8 +264,12 @@ def repro_rows(src_sel, dst_sel, geo, d, name, n, kind, match):
     tot = np.bincount(owner, w, k)
     f = np.bincount(owner, w * (dm <= r_um), k)
     fc = np.bincount(owner, w * (dc <= r_um), k)
+    mid = np.array([q[:, :2].mean(axis=0) for q in pa])
+    mid_b = sr.to_px(geo[a][0] + (mid - sr.CENTRE_PX) @ sr.PX_TO_UM.T,
+                     geo[b][0])
     for j in np.flatnonzero(tot * sr.UM_PER_PX >= sr.MIN_OWN_UM):
-      rows.append(dict(method=name, chance=n, kind=kind, match=match,
+      rows.append(dict(edge_a=edge_px(mid[j]), edge_b=edge_px(mid_b[j]),
+                       method=name, chance=n, kind=kind, match=match,
                        view=a, other=b, len_um=tot[j] * sr.UM_PER_PX,
                        score=siga[j],
                        repro=f[j] / tot[j] >= sr.OWN_REPRO,

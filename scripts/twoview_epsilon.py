@@ -45,6 +45,7 @@ UM_PER_MM = 1000.0
 LEN_BINS_UM = (0, 20, 50, 100, np.inf)
 LOOSE_N = 100
 SCORE_Q = 4
+EDGE_BINS_PX = (0, 100, 300, 600, 2048)
 HIT_R_PX = 4.0
 HIT_DK = 1.5
 RICH = REPO / "results/export_rich"
@@ -102,6 +103,11 @@ def event_rows(ev_a, cuts):
   return rows
 
 
+def edge_px(xy):
+  """Distance (px) of a point to the nearest image border."""
+  return float(min(xy.min(), (sr.IMAGE_PX - 1 - xy).min()))
+
+
 def match_rows(sa, pa, siga, sb, pair, shift_b, um, zstep, sig_tree,
                sig_name, tag):
   """One row per A line with >= sr.MIN_OWN_UM inside the B image."""
@@ -133,8 +139,10 @@ def match_rows(sa, pa, siga, sb, pair, shift_b, um, zstep, sig_tree,
   for j in np.flatnonzero(tot * um >= sr.MIN_OWN_UM):
     m = (owner == j) & on
     names, cnt = np.unique(sig_name[jn[m]], return_counts=True)
+    mid = pa[j][:, :2].mean(axis=0)
     rows.append(dict(
-      tag, score=siga[j],
+      tag, edge_a=edge_px(mid),
+      edge_b=edge_px(mid - np.asarray(shift_b)), score=siga[j],
       particle=names[cnt.argmax()] if len(cnt) else "",
       signal=bool(fs[j] / tot[j] >= ON_SIGNAL),
       len_um=tot[j] * um, dip=dip_deg(pa[j], um, zstep),
@@ -213,6 +221,11 @@ def main() -> int:
   text += b.groupby(["match", "chance", "signal", "score_q"]).agg(
     lines=("repro", "size"), score=("score", "median"),
     repro=("repro", "mean")).round(3).to_string()
+  e = t[(t.len_um >= MIN_LEN_UM) & (t.match == "same")].copy()
+  e["edge"] = pd.cut(np.minimum(e.edge_a, e.edge_b), EDGE_BINS_PX)
+  text += "\n\nlines >= MIN_LEN_UM by distance to the nearer border\n"
+  text += e.groupby(["chance", "signal", "edge"], observed=True).agg(
+    lines=("repro", "size"), repro=("repro", "mean")).round(3).to_string()
   text += "\n\nhit reproduction A -> B (all hits / signal hits)\n"
   text += hit_repro(args.datasets).round(3).to_string() + "\n"
   print(text, end="")
