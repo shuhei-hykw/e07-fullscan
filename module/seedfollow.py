@@ -25,6 +25,12 @@ kept when n >= MIN_POINTS and score = -log10(p * n_seeds) >= K_MIN.
 Lines sharing more than SHARE_MAX of their points with a longer kept
 line are dropped. Gaps over GAP_UM end a line (no bridging).
 
+Orientation (optional): hits may carry two more columns, cos 2a and
+sin 2a of the in-plane orientation a of their grain cell (rich export).
+With ANG_TOL_DEG > 0 a point joins a tube only if its orientation is
+within ANG_TOL_DEG of the line's x, y direction, and the chance density
+is scaled by the matching fraction 2 * ANG_TOL_DEG / 180.
+
 Output, like B' stage 1: one fitted segment (2 x 3, px / slice) per
 line, split at the worst point while the RMS tube-normalised residual
 exceeds SPLIT_RMS and both halves are at least SPLIT_MIN_UM long.
@@ -69,10 +75,12 @@ class Config:
   share_max: float = 0.7
   split_rms: float = 0.6
   split_min_um: float = 40.0
+  ang_tol_deg: float = 0.0  # 0: ignore orientation columns
 
 
 def collapse(x):
-  """Merge consecutive-slice runs within one cell into their mean."""
+  """Merge consecutive-slice runs within one cell into their mean (of
+  every column)."""
   cx = np.round(x[:, 0] / CELL_PX).astype(np.int64)
   cy = np.round(x[:, 1] / CELL_PX).astype(np.int64)
   o = np.lexsort((x[:, 2], cy, cx))
@@ -81,7 +89,8 @@ def collapse(x):
               (np.diff(x[:, 2]) > RUN_GAP_SLICES)]
   g = np.cumsum(new) - 1
   n = np.bincount(g)
-  return np.stack([np.bincount(g, x[:, k]) / n for k in range(3)], 1), n
+  return np.stack([np.bincount(g, x[:, k]) / n
+                   for k in range(x.shape[1])], 1), n
 
 
 def local_density(p, box):
@@ -115,10 +124,16 @@ class Finder:
     self.um = np.asarray(cfg.um, float)
     self.w = np.array([cfg.w_xy_um, cfg.w_xy_um, cfg.w_z_um])
     p, run = collapse(np.asarray(hits, float))
+    self.ang = None
+    if cfg.ang_tol_deg > 0 and p.shape[1] >= 5:
+      self.ang = 0.5 * np.arctan2(p[:, 4], p[:, 3]) % np.pi
+    p = p[:, :3]
     self.p = p * self.um
     self.heavy = run >= cfg.heavy_run
     self.tree = cKDTree(self.p)
     self.rho = local_density(self.p, cfg.local_um)
+    if self.ang is not None:
+      self.rho = self.rho * 2.0 * cfg.ang_tol_deg / 180.0
     # density of heavy points, mapped onto every point
     rh = np.zeros(len(self.p))
     if self.heavy.any():
@@ -131,6 +146,14 @@ class Finder:
     """Tube-normalised distance of offsets d (k x 3) from the axis u."""
     t = d @ u
     return np.linalg.norm((d - t[:, None] * u) / self.w, axis=1), t
+
+  def _agree(self, idx, u):
+    """Points idx whose orientation matches the x, y direction of u."""
+    if self.ang is None:
+      return np.ones(len(idx), bool)
+    a = np.arctan2(u[1], u[0]) % np.pi
+    da = np.abs(self.ang[idx] - a) % np.pi
+    return np.minimum(da, np.pi - da) <= np.radians(self.cfg.ang_tol_deg)
 
   def _area(self, u):
     """Tube cross-section perpendicular to u (um^2)."""
@@ -150,8 +173,10 @@ class Finder:
       cand = np.asarray(self.tree.query_ball_point(m, half + c.w_z_um),
                         int)
       r, t = self._perp(self.p[cand] - m, u)
-      ok = r <= 1.0
+      ok = (r <= 1.0) & self._agree(cand, u)
       cand, t = cand[ok], t[ok]
+      if not len(cand):
+        return []
       t0 = (self.p[i] - m) @ u
       o = np.argsort(t)
       cand, t = cand[o], t[o]
@@ -219,7 +244,7 @@ class Finder:
     for j in part:
       u = d[j] / r[j]
       rr, _ = self._perp(d, u)
-      n = int((rr <= 1.0).sum())
+      n = int(((rr <= 1.0) & self._agree(nb, u)).sum())
       if n > bc:
         best, bc = (int(nb[j]), u), n
     if bc < c.min_points:

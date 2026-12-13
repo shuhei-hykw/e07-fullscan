@@ -7,6 +7,7 @@ Runs export_hits_grid(rich=True) with the production settings
 slice; n; sheet; id) followed by matlab_export._RICH_VARNAMES. The
 first four columns must equal the cached production hits of
 twoview_recall; the script checks that when the cache exists.
+--denoise off writes the same columns before the noise filter.
 
   python scripts/export_rich.py DATASET_DIR [...] --events-per-set 10
 """
@@ -44,17 +45,17 @@ def _init():
 
 
 def run_event(job):
-  ev, out = job
+  ev, out, denoise = job
   f = out / f"{ev.parent.name}_{ev.name}_rich.npy"
   if not f.exists():
     pl = export_hits_grid(ev / "image.json", cell=_GRAPH_CELL_PX,
-                          denoise_method="classifier", classifier=_CLF,
+                          denoise_method=denoise, classifier=_CLF,
                           mask="otsu", rich=True)
     np.save(f, pl.astype(np.float32))
   pl = np.load(f)
   c = CACHE / f"{ev.parent.name}_{ev.name}_hits.npy"
   same = "no cache"
-  if c.exists():
+  if c.exists() and denoise == "classifier":
     ref = np.load(c)
     k = min(N_CHECK_COLS, ref.shape[1])
     same = str(ref.shape[0] == len(pl) and
@@ -66,10 +67,12 @@ def main() -> int:
   ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
   ap.add_argument("datasets", nargs="+", type=Path)
   ap.add_argument("--events-per-set", type=int, default=None)
+  ap.add_argument("--denoise", default="classifier",
+                  help="export denoise_method (off: before denoising)")
   ap.add_argument("--out", type=Path, default=OUT)
   args = ap.parse_args()
   args.out.mkdir(parents=True, exist_ok=True)
-  jobs = [(e, args.out) for d in args.datasets
+  jobs = [(e, args.out, args.denoise) for d in args.datasets
           for e in sorted(d.glob("ev*"))[:args.events_per_set]]
   print("columns:", _PL_VARNAMES + _RICH_VARNAMES, flush=True)
   with ProcessPoolExecutor(PROCS, initializer=_init) as pool:

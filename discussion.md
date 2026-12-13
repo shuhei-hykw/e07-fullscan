@@ -3585,3 +3585,51 @@ Caveats:
     information for light particles here.
   - ML baseline: proton .23, alpha .71 (L 20, W 2, 1e-3). Fable's
     proposed pass marks (proton .4, alpha .8) are well above it.
+
+## 2026-12-13 17:44 JST Result (Claude, fullscan): orientation-gated lines; proton upper bound
+
+**Orientation-gated lines** (scripts/oriented_lines.py, v26 110 events,
+xy 15 deg)
+- Input: elongated cells of the rich export only (elongation >= .5).
+- Added Config.ang_tol_deg to module/seedfollow.py: a point joins a tube
+  only if its orientation is within 15 deg of the line's xy direction,
+  and the chance density is scaled by the matching fraction.
+- Null: 15 um tiles rotated, orientations rotated with them.
+- Clean coverage at the cut that keeps at most N chance lines (>= 20 um)
+  per window:
+
+| N | o2 (2 um tube) | o3 (3 um tube) | plain sf |
+|---|---|---|---|
+| 1 | .099 | .089 | .016 |
+| 10 | .155 | .145 | .037 |
+| 100 | .230 | .242 | .080 |
+
+- o2 at N = 10 per particle: deuteron .62, triton .34, proton .25,
+  alpha .17, hyperHe5 .07, LLHe6 .02, pi- .03 (sf .00-.09).
+- At a chance-controlled operating point, recall is about 4 times
+  higher.
+- Short heavy prongs (LLHe6, hyperHe5, alpha) stay low. LLHe6 has about
+  2.8 collapsed points, so a finder that needs 4 points cannot find it.
+  That is the job of a vertex-centred search.
+- Fable's proposed mark (heavy tracks >= .3) is met only by triton and
+  deuteron.
+
+**Proton upper bound** (scripts/long_tube_snr.py, 110 events, hits after
+denoising)
+- Hits counted in a tube (xy 1.5 um, +-2 slices) along the known 3D
+  truth path, corrected for the per-track z offset.
+- Null: the same shape rotated and moved, keeping 5 um away from the
+  signal.
+- Share above the quantiles of the raw counts, null pooled per event:
+
+| length | proton 1e-3 / 1e-4 / 1e-5 | pi- 1e-3 / 1e-4 | triton 1e-3 / 1e-4 |
+|---|---|---|---|
+| 25 um | .25 / .12 / .06 | .04 / .01 | .80 / .44 |
+| 50 um | .30 / .17 / .08 | .05 / .01 | .96 / .70 |
+| 100 um | .38 / .22 / .10 | .06 / .03 | 1.00 / 1.00 |
+
+- Even with the path known, protons reach .22 at 1e-4 over 100 um,
+  short of the .6 mark.
+- A median / MAD sigma is unusable for integer counts with many zeros;
+  switched to empirical p-values.
+- The same test on hits before denoising is running.
