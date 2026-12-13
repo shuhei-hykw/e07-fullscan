@@ -3171,3 +3171,84 @@ tracks. Short prongs < 20 um cap near .6 even for the oracle.
 Fable's next: vertex-level star score at the hit stage (purity
 measurable on real views), and a local radial line search around
 candidate centres rather than a global stage-1 rewrite.
+
+## 2026-12-13 14:35 JST Plan (Claude, fullscan): hit-stage star score (Fable priority 2)
+
+Design, revised after Fable's review:
+- Collapse runs of consecutive slices in one 6 px cell to a single point
+  (depth-of-focus duplicates).
+- Arms: for each outward ray from a centre, count hits in a fixed-width
+  tube (xy 2 um, z 4 um). Arm length = contiguous filled 3 um radial
+  bins from r0 (4 / 8 um) outward, one-bin gap allowed. Occupancy, not
+  Poisson. Arms chosen greedily at least 20 deg apart.
+- Star score: 2nd and 3rd longest arm. A variant merges back-to-back
+  pairs (> 160 deg) into one through-track. Arms with dip >= 60 deg
+  are counted separately.
+- Candidates: every collapsed hit in the window; top ones refined by
+  +-3 um jitter (1 um steps), NMS at 8 um.
+- Evaluation on v26 (110 events, even/odd split for tune/eval):
+  detections within 5 um / 2 slices of an in-view truth vertex are
+  found (per vertex type and per event); all others are false
+  positives per view (includes real background stars). Population with
+  >= 3 visible arms (daughters with hit_rec >= .5) reported separately.
+  Ceiling: same detector on truth-near hits only.
+- Real 236 views and the comparison with review_score L come after the
+  v26 shape is settled.
+
+Inputs: results/twoview_recall/*_hits.npy (cached), v26 truth.json.
+New: scripts/star_score.py. Outputs: results/star_score/,
+logs/star_score*.out.
+
+## 2026-12-13 14:56 JST Result (Claude, fullscan): window-wide star search stopped; star features add a little to darkness ranking
+
+Window-wide search (scripts/star_score.py, nagara30_A ev0000 and
+ev0002):
+- 114,764 hits in the 768 px window collapse to 32,667 points
+  (~9e-4 per um^3).
+- A thick tube (xy 2, z 4 um) saturates: >= 3 arms everywhere.
+- Thin tubes (1.0-1.2 / 2.0-2.5 um): truth vertices rank only in the
+  top 3-15 % of window points.
+- Fable: a stand-alone finder needs ~1e-5 rejection, more than three
+  orders short. Stop the window-wide search and use the arms around
+  darkness candidates instead (priority-3 shape).
+
+Scoring at the darkness candidates (new scripts/star_at_cands.py, v26
+A side, 110 events):
+- Candidates: union (all A + B' dark top 770) within +-320 px of
+  vertex 0, median 160 per event.
+- Truth: 337 in-view vertices.
+- Star features: max over +-3 um / +-1 slice for candidates and truth
+  vertices alike.
+- Match: 12 um in xy, 30 um in z.
+
+| type | n | visible arms | >= 3 | has cand | dark top 16 | 64 | 256 |
+|---|---|---|---|---|---|---|---|
+| hypernucleus decay | 217 | 1.94 | .29 | .37 | .00 | .03 | .12 |
+| capture | 110 | 1.72 | .15 | .40 | .03 | .05 | .15 |
+
+- Visible arms (hit_rec >= .5) per vertex, 0 to 4: 21 / 99 / 137 /
+  67 / 13. Only 24 % have >= 3.
+- The star value at a truth vertex is in the top 1 % of the non-truth
+  window candidates for 0-4 % of vertices, and in the top 5 % for
+  7-13 % (four features). The same holds for the 296 vertices darkness
+  misses. By Fable's criterion the window-wide search is stopped.
+- In-window re-ranking (mean of darkness and star ranks):
+
+| metric | darkness | + t12_s3m | + t10_s2nc |
+|---|---|---|---|
+| event top 4 | .20 | .14 | .19 |
+| event top 16 | .29 | .42 | .41 |
+
+- Top-16 differences: +.10 [+.02, +.18] (t12_s3m) and +.09 [+.01,
+  +.17] (t10_s2nc), event bootstrap.
+- Even/odd halves: +.16 / +.04 and +.13 / +.06.
+- Top 4: no gain, slightly negative. Picked from four variants, so
+  somewhat optimistic.
+
+Reading:
+- 60 % of truth vertices have no candidate at all; re-ranking cannot
+  recover those.
+- The star features complement darkness a little (+.1 at top 16), but
+  darkness carries the very top.
+- Next: Fable step 3 (signal-side upgrades: direction-aligned points,
+  image rays), compared on the same metric.
