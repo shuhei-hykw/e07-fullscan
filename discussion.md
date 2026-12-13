@@ -3788,3 +3788,17 @@ denoising)
   vs .47.
 - Note: the B-side lines of results/oriented_lines_realcut_B/lines are
   symlinked into results/oriented_lines_realcut/lines.
+
+## 2026-12-13 21:46 JST — checks on the purity estimate (Fable's four)
+
+- real_oriented_repro.py: pnull (tiles fixed on the plate, same
+  rotation in overlapping views), per-line rows with score, "loose"
+  match against the other view at N = 100. twoview_epsilon.py: same
+  plus particle, score quartiles and hit-level A -> B reproduction.
+- N = 10: pnull chance lines reproduce .044 / .074 (same cut), .20
+  (loose). Loose R on real views .54 / .60 / .68 (20-50 / 50-100 /
+  >= 100 um). R by score quartile .42 -> .60 (real views), signal .60
+  -> .92. Particle epsilon: proton .82-.85, pi- .59-.64. Hits: all .60,
+  signal .87; along o2 lines >= 50 um signal median .985, background
+  median .82 (bimodal). Purity with eps_chance .07: .64 / .62 / .70
+  (lower-side estimate; eps likely a bit high).
