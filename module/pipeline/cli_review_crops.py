@@ -9,7 +9,8 @@ Default labels CSV: results/vertex_crops_v6_labels.csv
 --categories a,b,c replaces the default good/bad/unclear; keys are
 1, 2, 3, ... in the order given. If a directory named after a crop
 (e.g. 001/ beside 001.png) holds per-slice PNGs, the page shows them
-beside the crop: W/S or Up/Down step through the slices, P plays.
+beside the crop: W/S or Up/Down step through the slices, P plays; O
+toggles the same slices from <crop>/ov/ (e.g. with a drawn overlay).
 A click on the slice image records its pixel position and the slice
 shown (click_x, click_y, click_slice); --click-required a,b refuses
 those labels until a click is made.
@@ -202,7 +203,8 @@ h3 { font-size:0.75em; color:#666; text-transform:uppercase;
       <div id="slice-ctl">
         <input id="slice-range" type="range" min="0" value="0"
              oninput="showSlice(+this.value)" onchange="this.blur()">
-        <span id="slice-pos"></span> &nbsp;W/S step, P play, click =
+        <span id="slice-pos"></span><span id="slice-ov"></span>
+        &nbsp;W/S step, P play, O overlay, click =
         vertex <span id="click-info"></span>
       </div>
     </div>
@@ -255,11 +257,16 @@ function clickAt(e) {
 }
 const PLAY_MS = 150;
 
+let overlay = false;   // O: slices from <crop>/ov/ (drawn marks)
+
 function showSlice(i) {
   if (!slices.length) return;
   sliceIdx = (i + slices.length) % slices.length;
+  let p = slices[sliceIdx];
+  if (overlay) p = p.replace(/\/([^\/]+)$/, '/ov/$1');
   document.getElementById('slice-img').src =
-    '/crop/' + encodeURIComponent(slices[sliceIdx]).replace(/%2F/g, '/');
+    '/crop/' + encodeURIComponent(p).replace(/%2F/g, '/');
+  document.getElementById('slice-ov').textContent = overlay ? ' [O]' : '';
   document.getElementById('slice-range').value = sliceIdx;
   document.getElementById('slice-pos').textContent =
     (sliceIdx + 1) + '/' + slices.length;
@@ -364,6 +371,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 's' || e.key === 'ArrowDown') {
     e.preventDefault(); showSlice(sliceIdx + 1); return; }
   if (e.key === 'p') { togglePlay(); return; }
+  if (e.key === 'o') { overlay = !overlay; showSlice(sliceIdx); return; }
   if (e.key === 'ArrowRight') go(cur+1);
   if (e.key === 'ArrowLeft')  go(cur-1);
 });

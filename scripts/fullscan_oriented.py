@@ -20,10 +20,19 @@ cut    cuts from the pooled null of all finished views at N chance
        (px), the tightest N it passes and the training-label flag. A
        plate line appears once per view that sees it (no merging);
        views.csv: per-view counts for quality checks.
+support for every long line of lines.parquet, the share of its member
+       hits (elongated cells) inside the neighbour view that places its
+       midpoint farthest from that view's border, which have a
+       neighbour elongated cell within HIT_R_PX in xy, DZ_TOL_UM in
+       depth (after the pair's depth offset, the mode of xy-matched
+       hit depth differences) and ANG_TOL_DEG in orientation (orepro;
+       repro: position only), each with a CONTROL_UM shifted control;
+       support.parquet (seg, view, other, edge_other_px, dz0_um, ...).
 
   python scripts/fullscan_oriented.py run [--first N] [--last N]
   python scripts/fullscan_oriented.py run --pick 0 44 1012 --out DIR
   python scripts/fullscan_oriented.py cut
+  python scripts/fullscan_oriented.py support
 """
 from __future__ import annotations
 
@@ -58,6 +67,19 @@ PROCS = 16
 SEED = 20261214
 CUT_NS = (100, 30, 10)
 EDGE_PX = 300            # border band of the edge share in views.csv
+# support: hit support of each long line by the neighbour view that
+# places its midpoint farthest from its own border
+SUP_EDGE_PX = 30         # member hits this far inside the neighbour
+HIT_R_PX = 4.0           # xy match radius (as twoview_hit_support)
+DZ_TOL_UM = 4.5          # 1.5 stage steps of 3 um
+DZ_PAIR_R_PX = 2.0       # xy radius of the pair depth-offset estimate
+DZ_PAIR_N = 20000        # hits sampled for it
+DZ_BIN_UM = 1.0
+DZ_RANGE_UM = 40.0
+ANG_TOL_DEG = 15.0
+CONTROL_UM = 40.0        # shifted control, as segment_repro
+K_NEAR = 8
+MIN_MEMBERS = 10
 THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
 _CLF = None
 
@@ -253,9 +275,127 @@ def cut(args):
   (args.out / "summary.txt").write_text(text)
 
 
+def _plate_hits(vdir, stem, stage_xy, stage_z):
+  """Elongated cells of a view: plate xy (um), z (um), plate angle."""
+  h = np.load(vdir / f"{stem}_rich.npy").astype(float)
+  rows = np.flatnonzero(h[:, ol.COL["cell_elong"]] >= ol.ELONG_MIN)
+  h = h[rows]
+  h[:, :3] -= _ORIGIN_OFFSET
+  xy = stage_xy + (h[:, :2] - sr.CENTRE_PX) @ sr.PX_TO_UM.T
+  z = np.interp(h[:, 2], np.arange(len(stage_z)), stage_z)
+  a = h[:, ol.COL["cell_ang"]]
+  d = np.c_[np.cos(a), np.sin(a)] @ sr.PX_TO_UM.T
+  return rows, xy, z, np.arctan2(d[:, 1], d[:, 0]) % np.pi
+
+
+def _pair_dz(xa, za, tree_b, zb, rng):
+  """Depth offset b - a: mode of depth differences of xy-near hits."""
+  pick = rng.choice(len(xa), min(DZ_PAIR_N, len(xa)), replace=False)
+  r = DZ_PAIR_R_PX * sr.UM_PER_PX
+  d, j = tree_b.query(xa[pick], k=K_NEAR, distance_upper_bound=r)
+  ok = j < tree_b.n
+  dz = (zb[np.where(ok, j, 0)] - za[pick][:, None])[ok]
+  bins = np.arange(-DZ_RANGE_UM, DZ_RANGE_UM + DZ_BIN_UM, DZ_BIN_UM)
+  n, e = np.histogram(dz, bins)
+  return float(e[n.argmax()] + DZ_BIN_UM / 2) if n.any() else np.nan
+
+
+def support_one(job):
+  from scipy.spatial import cKDTree
+  stem, sel, vdir, geo, nbrs = job
+  z = np.load(vdir / f"{stem}_lines.npz")
+  ga = geo[stem]
+  rows_a, xa, za, aa = _plate_hits(vdir, stem, *ga)
+  pos = np.full(int(z["n_rich"]), -1)
+  pos[rows_a] = np.arange(len(rows_a))
+  off, mem = z["real_offsets"], z["real_members"]
+  rng = np.random.default_rng(SEED)
+  tol = np.radians(ANG_TOL_DEG)
+  r = HIT_R_PX * sr.UM_PER_PX
+  out = []
+  for other, grp in sel.groupby("other"):
+    gb = geo[other]
+    _, xb, zb, ab = _plate_hits(vdir, other, *gb)
+    tb = cKDTree(xb)
+    dz0 = _pair_dz(xa, za, tb, zb, rng)
+
+    def hit(q, qz, qa, orient):
+      d, j = tb.query(q, k=K_NEAR, distance_upper_bound=r)
+      ok = j < tb.n
+      jj = np.where(ok, j, 0)
+      ok &= np.abs(zb[jj] - qz[:, None] - dz0) <= DZ_TOL_UM
+      if orient:
+        da = np.abs(ab[jj] - qa[:, None]) % np.pi
+        ok &= np.minimum(da, np.pi - da) <= tol
+      return ok.any(axis=1)
+
+    for t in grp.itertuples():
+      k = pos[mem[off[t.seg]:off[t.seg + 1]]]
+      k = k[k >= 0]
+      k = k[sr.inside(xa[k], gb[0], SUP_EDGE_PX)]
+      rec = dict(view=stem, seg=t.seg, other=other,
+                 edge_other_px=t.edge_other_px, dz0_um=dz0,
+                 n_members=len(k))
+      if len(k) >= MIN_MEMBERS and np.isfinite(dz0):
+        q, qz, qa = xa[k], za[k], aa[k]
+        sh = np.array([CONTROL_UM, CONTROL_UM])
+        rec.update(repro=hit(q, qz, qa, False).mean(),
+                   ctl=hit(q + sh, qz, qa, False).mean(),
+                   orepro=hit(q, qz, qa, True).mean(),
+                   octl=hit(q + sh, qz, qa, True).mean())
+      out.append(rec)
+  return out
+
+
+def support(args):
+  vdir = args.out / "views"
+  t = pd.read_parquet(args.out / "lines.parquet")
+  t = t[t.len_um >= ol.MIN_LEN_UM]
+  stems = sorted(t.view.unique())
+  geo = {}
+  for v in stems:
+    z = np.load(vdir / f"{v}_lines.npz")
+    geo[v] = (z["stage_xy_um"], z["stage_z_um"])
+  done = set(geo)
+  key = {}
+  for v in stems:                      # view grid position from the name
+    parts = v.split("_")
+    key[v] = (int(parts[2][2:]), int(parts[3][2:]))
+  at = {k: v for v, k in key.items()}
+  jobs = []
+  for v, grp in t.groupby("view"):
+    cx, cy = key[v]
+    nb = [at[cx + i, cy + j] for i in (-1, 0, 1) for j in (-1, 0, 1)
+          if (i or j) and (cx + i, cy + j) in at and
+          at[cx + i, cy + j] in done]
+    if not nb:
+      continue
+    mid = np.c_[(grp.ux0 + grp.ux1) / 2, (grp.uy0 + grp.uy1) / 2]
+    e = np.stack([[ro.edge_px(p) for p in sr.to_px(mid, geo[b][0])]
+                  for b in nb], 1)
+    best = e.argmax(axis=1)
+    g = grp.assign(other=[nb[i] for i in best],
+                   edge_other_px=e[np.arange(len(e)), best])
+    jobs.append((v, g, vdir, {k: geo[k] for k in [v] + nb}, nb))
+  with ProcessPoolExecutor(args.procs) as pool:
+    rows = [r for o in pool.map(support_one, jobs) for r in o]
+  s = pd.DataFrame(rows)
+  s.to_parquet(args.out / "support.parquet", index=False)
+  m = t.merge(s, on=["view", "seg"])
+  inner = (m.edge_px >= EDGE_PX) & (m.edge_other_px >= EDGE_PX)
+  text = (f"{len(s)} long lines, {s.orepro.notna().sum()} with support; "
+          f"dz0 median {s.dz0_um.median():.1f} um\n")
+  for name, g in (("interior", m[inner]), ("other", m[~inner])):
+    text += (f"{name}: {len(g)} lines, orepro median "
+             f"{g.orepro.median():.3f}, control {g.octl.mean():.3f}, "
+             f"share < .5 {(g.orepro < 0.5).mean():.3f}\n")
+  print(text, end="")
+  (args.out / "support.txt").write_text(text)
+
+
 def main() -> int:
   ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-  ap.add_argument("cmd", choices=("run", "cut"))
+  ap.add_argument("cmd", choices=("run", "cut", "support"))
   ap.add_argument("--out", type=Path, default=OUT)
   ap.add_argument("--first", type=int, default=0)
   ap.add_argument("--last", type=int, default=None)
@@ -263,7 +403,7 @@ def main() -> int:
   ap.add_argument("--pick", type=int, nargs="+",
                   help="view indices (sorted order) instead of a range")
   args = ap.parse_args()
-  run(args) if args.cmd == "run" else cut(args)
+  dict(run=run, cut=cut, support=support)[args.cmd](args)
   return 0
 
 
