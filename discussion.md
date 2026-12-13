@@ -3661,3 +3661,36 @@ denoising)
 - Not checked: whether the synthetic proton rendering (grain density
   and darkness) matches real protons. If it does not, this conclusion
   is a property of the simulation.
+
+## 2026-12-13 18:02 JST Result (Claude, fullscan): proton upper bound, null redone (Fable's point)
+
+- Fable's point: the earlier null tail was made of lines lying on real
+  background tracks.
+- Redo 1 (--null-rotate): null pieces counted on the cloud with 15 um
+  tiles rotated.
+  - 100 um quantiles at 1e-3 / 1e-4 / 1e-5: 77 / 96 / 114 hits (null
+    median 9).
+  - Protons above them: .44 / .34 / .27.
+- Redo 2 (--cover): instead of the hit count, the number of 2 um path
+  bins that hold a hit (a clump counts once per bin).
+  - Protons (100 um, 50 bins): median 27; null median 6.
+  - Share above 1e-3 / 1e-4 / 1e-5: after denoising .32 / .27 / .22,
+    before .47 / .34 / .17.
+- The rotated null still has a heavy tail. Clumps (heavy-track pieces
+  near the vertex, beam, junk) survive the rotation, and a long-baseline
+  finder meets the same clumps.
+- Summary:
+  - Even with the path known, about a third of protons pass 1e-4. Only
+    about half of their path bins show a grain.
+  - Not impossible in principle, but on a single view about 30 % of
+    protons looks like the ceiling.
+  - pi- is .03-.07 at 1e-4; dropped.
+- Caveat: the synthetic proton grain density is not yet checked against
+  real protons; to be checked with beam tracks (Fable).
+- Next: (a) make the oriented sf the main line.
+  - Score it by the oriented n-sum, minimum 2 points.
+  - Recheck the null for short lines: real short lines inside a 15 um
+    tile survive the rotation.
+  - Then compare with B' in twoview_recall (per particle) and on real
+    views.
+  - ML on hold.
