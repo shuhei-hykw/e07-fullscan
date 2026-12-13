@@ -82,7 +82,8 @@ A_METHODS = ("A", "A3d")
 # within HIT_R_PX / Z_TOL_SLICES of it -- the best a line stage could
 # do with these hits, under the same scoring.
 ORACLE = "oracle"
-SF = "sf"              # seed-follow lines; value = min significance
+SF = "sf"              # seed-follow lines; value = min score
+HY = "hy"              # seed-follow grown from B' base first (needs base)
 SEG1 = "seg1"          # B' stage-1 segments (name prefix)
 
 
@@ -328,14 +329,15 @@ def oracle_lines(truth, hits):
   return polys
 
 
-def sf_lines(fp, hits, k_min):
-  """Seed-follow segments with significance >= k_min (cached run)."""
+def sf_lines(fp, hits, k_min, proposals=()):
+  """Seed-follow segments with score >= k_min (cached run); proposals
+  are segments (2 x 3) grown first (the hybrid)."""
   if fp.exists():
     z = np.load(fp)
     seg, sig = z["seg"], z["sig"]
   else:
     from module.seedfollow import Finder
-    seg, sig = Finder(hits).segments()
+    seg, sig = Finder(hits).segments(proposals)
     np.savez_compressed(fp, seg=seg, sig=sig)
   return [seg[:, :, i] for i in np.nonzero(sig >= k_min)[0]]
 
@@ -361,7 +363,13 @@ def run_event(job):
   rows = []
   for name, s in settings:
     fp = out / f"{ev.parent.name}_{ev.name}_{name}_poly.npz"
-    if name.startswith(SF):
+    if name.startswith(HY):
+      z = np.load(out / f"{ev.parent.name}_{ev.name}_base_poly.npz")
+      base = np.split(z["xyz"], np.cumsum(z["n"])[:-1])
+      prop = [pl[k:k + 2] for pl in base for k in range(len(pl) - 1)]
+      polys = sf_lines(out / f"{ev.parent.name}_{ev.name}_{HY}_poly.npz",
+                       x[keep] - _ORIGIN_OFFSET, s, prop)
+    elif name.startswith(SF):
       polys = sf_lines(out / f"{ev.parent.name}_{ev.name}_{SF}_poly.npz",
                        x[keep] - _ORIGIN_OFFSET, s)
     elif fp.exists():
@@ -426,6 +434,8 @@ def main() -> int:
                   default=["base:1", "xy1.75:1.75"],
                   help="name:xy_scale pairs")
   ap.add_argument("--out", type=Path, default=OUT)
+  ap.add_argument("--procs", type=int, default=PROCS,
+                  help="events in parallel (B' itself uses DET_WORKERS)")
   args = ap.parse_args()
   args.out.mkdir(parents=True, exist_ok=True)
   settings = [(s.split(":")[0], float(s.split(":")[1]))
@@ -436,7 +446,7 @@ def main() -> int:
   rows = []
   # Not multiprocessing.Pool: its daemonic workers cannot start the
   # detector's own worker processes.
-  with ProcessPoolExecutor(PROCS) as pool:
+  with ProcessPoolExecutor(args.procs) as pool:
     for f in as_completed([pool.submit(run_event, j) for j in jobs]):
       rows += f.result()
       pd.DataFrame(rows).to_csv(args.out / "tracks.csv", index=False)

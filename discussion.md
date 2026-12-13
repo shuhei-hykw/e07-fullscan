@@ -3411,3 +3411,62 @@ Reading:
 (2)
 - Design a 3D line finder on the images (slice stack) with Fable. No
   implementation yet.
+
+## 2026-12-13 16:47 JST Result (Claude, fullscan): 110-event comparison, shuffled null, image vs hit S/N
+
+110 events (xy 15 deg, +-2 slices;
+results/twoview_recall_lines/tracks_xyangle.csv):
+
+| lines | rec | clean only | control | overrun | segments / window |
+|---|---|---|---|---|---|
+| B' base | .515 | .260 | .051 | .56 | 4,626 |
+| hybrid hy (>= -1) | .348 | .257 | .022 | .39 | 2,229 |
+| new sf (>= -1) | .337 | .242 | .020 | .39 | 2,192 |
+
+- 3D 15 deg, clean only: base .150, hy .163, sf .141.
+- The hybrid's gain on 10 events does not hold on 110. On the hits,
+  every method gives about the same clean coverage.
+
+Shuffled null (new scripts/line_null.py, 20 events):
+- Each (cell, consecutive-slice) run moved randomly by +-15 / +-60 um
+  in x, y.
+
+| lines | shift | < 20 um | 20-50 | 50-100 | >= 100 um |
+|---|---|---|---|---|---|
+| B' | +-15 | .90 | 1.56 | 1.94 | 1.79 |
+| B' | +-60 | .82 | 1.66 | 2.15 | 2.04 |
+| sf | +-15 | .29 | 1.09 | 1.71 | .87 |
+| sf | +-60 | .21 | .73 | 1.33 | .75 |
+| sf (>= 2) | +-60 | .01 | .61 | 1.04 | .47 |
+
+(values: null / real line count)
+
+- The flattened cloud gives as many long lines as the real hits, or
+  more. The real points are clumped and leave empty space, so they
+  give fewer chance lines.
+- The ratio is not a fake fraction. It does mean that point positions
+  and density alone produce chance lines in about the same number as
+  the real data.
+
+Image vs hit S/N (new scripts/image_track_snr.py, 20 events):
+- Measured on truth pieces. Image: optical density (40 px background)
+  in an L x W box minus the boxes 8 px to each side, best of +-2
+  slices. Hits: count of hits in the box.
+- Null: random position, direction and slice.
+- Share above the null 1e-3 quantile, L 20 px, W 2 px:
+
+| | LLHe6 | alpha | hyperHe5 | triton | proton | pi- |
+|---|---|---|---|---|---|---|
+| hits | 1.00 | .57 | .90 | .76 | .20 | .03 |
+| image | .33 | .33 | .40 | .30 | .07 | .01 |
+
+- The null tail is heavy (7-9 sigma at 1e-3); real background tracks
+  are in it.
+- A plain box on the image loses to the hits (Otsu + classifier
+  denoising).
+
+Component alternative:
+- The export (weighted_grid_hits) has component labels and a pixel
+  count n per hit internally. It writes only (cx, cy, n), and the hit
+  caches drop n.
+- Trying it needs an export that keeps the component id.
