@@ -434,7 +434,15 @@ cuts go to `results/real_oriented/cuts.json`. `oriented_lines.py
 --fixed-cuts cuts.json --save-lines` applies them to the twoview A and
 B sides, and `twoview_epsilon.py` measures the reproduction of signal
 lines from A to B (epsilon, the ceiling for the real-view reproduction)
-and of the real background lines in the same images.
+and of the real background lines in the same images (also per
+particle, score quartile and distance to the image border).
+`twoview_hit_support.py` checks, per o2 line, whether the hits along
+it have a counterpart in the other side's hits (position only, and
+with matching cell orientation), with a shifted control, by the
+distance to the image border. `real_oriented_repro.py score` also
+reports a plate-fixed null (`pnull`: the same tile rotation in
+overlapping views) and a loose match against the other view at
+N = 100.
 
 ```bash
 D=../e07-g4-hypernuclei/data/images
@@ -455,6 +463,8 @@ python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
   --fixed-cuts results/real_oriented/cuts.json --save-lines \
   --out results/oriented_lines_realcut   # and the _B sides
 python scripts/twoview_epsilon.py $D/twoview_v26_nagara30_A \
+  $D/twoview_v26_nagara80_A
+python scripts/twoview_hit_support.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A
 python scripts/twoview_recall.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --settings base:1 oracle:0 sf:-1
