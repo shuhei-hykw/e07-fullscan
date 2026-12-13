@@ -3252,3 +3252,34 @@ Reading:
   darkness carries the very top.
 - Next: Fable step 3 (signal-side upgrades: direction-aligned points,
   image rays), compared on the same metric.
+
+## 2026-12-13 14:59 JST Result (Claude, fullscan): candidate-stage ceiling and the operating point (Fable rounds 5-6)
+
+- New scripts/cand_ceiling.py. Outputs: results/star_score/ceiling.txt
+  and ceiling_vertices.csv.
+- Vertex tiers: T1 (>= 3 arms with hits) 80, T2 (2 non-collinear) 105,
+  T3 152. Events with a T1/T2 vertex: 100/110.
+- Arms counted on truth tracks: 58 % have >= 3; with hits, 24 %.
+- Candidate stage (6 um, z 30 um, event level T1/T2, +80 px control
+  in brackets):
+
+| pool | recall (control) |
+|---|---|
+| A | .15 (.08) |
+| A + B' top 770 | .46 (.11) |
+| A + B' top 3000 | .71 (.16) |
+| A + B' top 10000 | .85 (.34) |
+
+- Darkness alone (A + B' top 3000, ranked by darkness), event recall:
+  .01 at top 2 per view, .03 at 16, .07 at 64, .23 at 256 (control ~0).
+- Fable's reading:
+  - B' top 3000 is a good centre pool.
+  - Darkness top K does not change when the pool grows, so any gain
+    must come from features other than darkness.
+  - At the operating point (~2 per view) darkness gives <= .2, so
+    v26-type events need ranking better by more than an order of
+    magnitude.
+  - More review budget or a second-stage judge is the user's call.
+- Next candidates (not started): two-view agreement -> star (centre
+  search +-6 um) -> direction/brightness weights -> image rays. Each
+  learned with an event split and compared at the same K.
