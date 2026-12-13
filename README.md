@@ -394,6 +394,26 @@ python scripts/segment_repro.py gridshift --pair 21 22 0 0  # grid moved
 python scripts/segment_repro.py consensus --pair 21 22 0 0  # cross-view cut
 ```
 
+Line-stage checks on the twoview v26 truth (0.507 um/px, real
+background). `twoview_recall.py` scores line sets per signal track
+(3 px, 2 slices, 15 deg; `rec_clean` counts only lines lying mostly on
+the track): settings `base` / `xy1.75` (B'), `seg1` (B' stage 1 only),
+`A`, `A3d`, `oracle` (a line fitted to the truth-near hits) and `sf`
+(`module/seedfollow.py`, a grid-free seed-and-grow finder on the
+collapsed hits). `line_truth_stats.py` measures the hit residuals,
+gaps and z runs along the truth tracks. `star_score.py`,
+`star_at_cands.py` and `cand_ceiling.py` test a hit-level star score
+and the candidate-stage ceiling per visible-arm tier.
+
+```bash
+D=../e07-g4-hypernuclei/data/images
+python scripts/twoview_recall.py $D/twoview_v26_nagara30_A \
+  $D/twoview_v26_nagara80_A --settings base:1 oracle:0 sf:-1
+python scripts/line_truth_stats.py $D/twoview_v26_nagara30_A \
+  $D/twoview_v26_nagara80_A          # -> results/line_stats/
+python scripts/cand_ceiling.py      # -> results/star_score/ceiling.txt
+```
+
 `grid_consensus.py` checks the single-view counterpart on synthetic
 truth. It reruns B' stages 1-2 with the stage-1 grid moved by 64 px
 (three shifts), keeps the polylines that at least M shifted runs
