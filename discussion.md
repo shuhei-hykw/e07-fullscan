@@ -3470,3 +3470,43 @@ Component alternative:
   count n per hit internally. It writes only (cx, cy, n), and the hit
   caches drop n.
 - Trying it needs an export that keeps the component id.
+
+## 2026-12-13 16:56 JST Result (Claude, fullscan): image retest and a chance-controlled operating point
+
+Following Fable's advice (the two items below).
+
+Image retest (scripts/image_track_snr.py --robust, 20 events;
+results/image_snr_robust/):
+- Minimum contrast over 4 sub-boxes along the line.
+- Maximised over lateral shifts +-4 px and angles +-5 deg; the null
+  gets the same maximisation.
+- Background from 128 px tile medians; the brighter side box is used.
+- Share above the null 1e-3 quantile, L 20 px, W 2 px:
+
+| | LLHe6 | alpha | hyperHe5 | triton | proton |
+|---|---|---|---|---|---|
+| hits | 1.00 | .29 | .60 | .51 | .13 |
+| image | .00 | .14 | .20 | .00 | .02 |
+
+- The image does worse than with the plain box. By the decision rule,
+  route A (image filters) is dropped.
+
+Chance-controlled operating point (scripts/line_null.py --mode rotate,
+10 events):
+- Null: the hits of every 15 um tile rotated by a random angle about
+  the tile centre.
+- Score cuts chosen so that the null gives at most N lines >= 20 um
+  per window; clean coverage on 110 events, xy 15 deg:
+
+| null lines / window | 100 | 30 | 10 | 3 | 1 |
+|---|---|---|---|---|---|
+| sf cut | 8.2 | 13.1 | 17.4 | 23.6 | 28.0 |
+| sf clean coverage | .080 | .057 | .037 | .024 | .016 |
+| hy clean coverage | .093 | .064 | .042 | .033 | .031 |
+
+- Even at 100 chance lines per window, position-only recall is below
+  .1. Today's .25 lives where chance lines dominate.
+- Caveat: real track pieces inside a tile survive the rotation. The
+  null therefore holds some real lines, and the cuts come out strict.
+- The original score (score 2 = 0.01 chance lines per window) is too
+  lenient by orders of magnitude.

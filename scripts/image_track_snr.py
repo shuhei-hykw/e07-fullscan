@@ -29,7 +29,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from PIL import Image
-from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.ndimage import gaussian_filter, map_coordinates, zoom
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -49,17 +49,35 @@ N_NULL = 6000
 QUANTILES = (1e-3, 1e-4)
 MAD_TO_SIGMA = 1.4826
 SEED = 20261213
-PROCS = 4
+PROCS = 12
+BG_BLOCK_PX = 128
+N_SUB = 4
+SHIFTS_PX = (-4, -2, 0, 2, 4)
+ANGLES_DEG = (-5, 0, 5)
+ROBUST_LW = ((20, 2), (20, 6), (40, 2))
+N_NULL_ROBUST = 2000
 VIEW_PX = 2048
 
 
-def od_stack(ev, lo, hi, n_slices):
+def block_median_bg(im, block):
+  """Smooth background: medians of block x block tiles, upsampled."""
+  h, w = im.shape
+  nh, nw = -(-h // block), -(-w // block)
+  pad = np.pad(im, ((0, nh * block - h), (0, nw * block - w)),
+               mode="edge")
+  med = np.median(pad.reshape(nh, block, nw, block), axis=(1, 3))
+  med = gaussian_filter(med, 1.0)
+  return zoom(med, block, order=1)[:h, :w]
+
+
+def od_stack(ev, lo, hi, n_slices, robust):
   """Optical density of the window [lo, hi) for every slice."""
   out = []
   for k in range(n_slices):
     im = np.asarray(Image.open(ev / f"{k:04d}.png"), float)
     im = im[lo[1]:hi[1], lo[0]:hi[0]]
-    bg = gaussian_filter(im, BG_SIGMA_PX)
+    bg = block_median_bg(im, BG_BLOCK_PX) if robust else \
+      gaussian_filter(im, BG_SIGMA_PX)
     out.append(-np.log((im + 1.0) / (bg + 1.0)))
   return np.stack(out)
 
@@ -69,6 +87,51 @@ def box_offsets(L, W):
   a = np.arange(L) - (L - 1) / 2
   b = np.arange(W) - (W - 1) / 2
   return np.array([(i, j) for i in a for j in b])
+
+
+def _rot(d, deg):
+  a = np.radians(deg)
+  return np.stack([d[:, 0] * np.cos(a) - d[:, 1] * np.sin(a),
+                   d[:, 0] * np.sin(a) + d[:, 1] * np.cos(a)], 1)
+
+
+def image_stat_robust(od, c, d, z, L, W):
+  """Min over N_SUB sub-boxes along the line of (box OD - the brighter
+  side box), maximised over lateral shifts, angles and slices."""
+  off = box_offsets(L, W)
+  sub = np.minimum((off[:, 0] + L / 2) * N_SUB // L, N_SUB - 1).astype(int)
+  best = np.full(len(c), -np.inf)
+  for ang in ANGLES_DEG:
+    dd = _rot(d, ang)
+    n = np.stack([-dd[:, 1], dd[:, 0]], 1)
+    for sh in SHIFTS_PX:
+      cc = c + sh * n
+      for dz in range(-DZ_SLICES, DZ_SLICES + 1):
+        s = np.clip(np.round(z).astype(int) + dz, 0, od.shape[0] - 1)
+        vals = []
+        for side in (0.0, -OFFSET_PX, OFFSET_PX):
+          pts = (cc[:, None, :] + off[None, :, :1] * dd[:, None, :] +
+                 (off[None, :, 1:] + side) * n[:, None, :])
+          coords = np.stack([np.repeat(s[:, None], len(off), 1),
+                             pts[..., 1], pts[..., 0]])
+          v = map_coordinates(od, coords, order=1, mode="nearest")
+          vals.append(np.stack([v[:, sub == k].mean(axis=1)
+                                for k in range(N_SUB)], 1))
+        con = vals[0] - np.minimum(vals[1], vals[2])
+        best = np.maximum(best, con.min(axis=1))
+  return best
+
+
+def hit_stat_robust(tree, hits, c, d, z, L, W):
+  """Hit count in the box, maximised over the same shifts and angles."""
+  best = np.zeros(len(c))
+  for ang in ANGLES_DEG:
+    dd = _rot(d, ang)
+    n = np.stack([-dd[:, 1], dd[:, 0]], 1)
+    for sh in SHIFTS_PX:
+      best = np.maximum(best, hit_stat(tree, hits, c + sh * n, dd, z, L,
+                                       W))
+  return best
 
 
 def image_stat(od, c, d, z, L, W):
@@ -130,7 +193,7 @@ def truth_segments(truth, lo, hi, L):
 
 
 def run_event(job):
-  ds, ev, seed = job
+  ds, ev, seed, robust = job
   truth = json.loads((ev / "truth.json").read_text())
   v0 = truth["vertices"][0]
   c0 = np.array([v0["col"], v0["row"]])
@@ -138,7 +201,7 @@ def run_event(job):
                          (2,))
   wlo = np.maximum(np.floor(c0 - tv.WINDOW_PX), 0).astype(int)
   whi = np.minimum(np.ceil(c0 + tv.WINDOW_PX), size).astype(int)
-  od = od_stack(ev, wlo, whi, truth["n_slices"])
+  od = od_stack(ev, wlo, whi, truth["n_slices"], robust)
   x = np.load(HITS / f"{ds}_{ev.name}_hits.npy").astype(float)
   x -= _ORIGIN_OFFSET
   x = x[((x[:, :2] >= wlo) & (x[:, :2] < whi)).all(axis=1)]
@@ -146,19 +209,24 @@ def run_event(job):
   rng = np.random.default_rng(seed)
   lo, hi = c0 - tv.SCORE_PX, c0 + tv.SCORE_PX
   rows = []
-  for L in LENGTHS_PX:
+  n_null = N_NULL_ROBUST if robust else N_NULL
+  img_f = image_stat_robust if robust else image_stat
+  hit_f = hit_stat_robust if robust else hit_stat
+  combos = ROBUST_LW if robust else [(L, W) for L in LENGTHS_PX
+                                      for W in WIDTHS_PX]
+  for L in sorted({L for L, _ in combos}):
     seg = truth_segments(truth, lo, hi, L)
-    nc = rng.uniform(lo, hi, (N_NULL, 2))
-    ang = rng.uniform(0, np.pi, N_NULL)
+    nc = rng.uniform(lo, hi, (n_null, 2))
+    ang = rng.uniform(0, np.pi, n_null)
     nd = np.stack([np.cos(ang), np.sin(ang)], 1)
-    nz = rng.uniform(DZ_SLICES, truth["n_slices"] - 1 - DZ_SLICES, N_NULL)
+    nz = rng.uniform(DZ_SLICES, truth["n_slices"] - 1 - DZ_SLICES, n_null)
     tc = np.array([s[0] for s in seg]).reshape(-1, 2)
     td = np.array([s[1] for s in seg]).reshape(-1, 2)
     tz = np.array([s[2] for s in seg])
-    for W in WIDTHS_PX:
-      for kind, f in (("image", lambda cc, dd, zz: image_stat(
+    for W in [W for LL, W in combos if LL == L]:
+      for kind, f in (("image", lambda cc, dd, zz: img_f(
           od, cc - wlo, dd, zz, L, W)), ("hits", lambda cc, dd, zz:
-          hit_stat(tree, x, cc, dd, zz, L, W))):
+          hit_f(tree, x, cc, dd, zz, L, W))):
         null = f(nc, nd, nz)
         med = np.median(null)
         sig = MAD_TO_SIGMA * np.median(np.abs(null - med))
@@ -198,20 +266,22 @@ def main() -> int:
   ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
   ap.add_argument("datasets", type=Path, nargs="+")
   ap.add_argument("--events-per-set", type=int, default=10)
+  ap.add_argument("--robust", action="store_true",
+                  help="sub-box minimum, shift / angle search, block "
+                  "median background, brighter side box")
   ap.add_argument("--out", type=Path, default=OUT)
   args = ap.parse_args()
   args.out.mkdir(parents=True, exist_ok=True)
   jobs = []
   for d in args.datasets:
     evs = sorted(e for e in d.glob("ev*") if e.is_dir())
-    jobs += [(d.name, e, SEED + i) for i, e in
+    jobs += [(d.name, e, SEED + i, args.robust) for i, e in
              enumerate(evs[:args.events_per_set])]
   with ProcessPoolExecutor(PROCS) as pool:
     rows = [r for o in pool.map(run_event, jobs) for r in o]
   d = pd.DataFrame(rows)
   d.to_csv(args.out / "segments.csv", index=False)
-  text = (f"{len(jobs)} events; null {N_NULL} per event and setting; "
-          f"OD with {BG_SIGMA_PX} px background; side boxes +-"
+  text = (f"{len(jobs)} events; robust {args.robust}; side boxes +-"
           f"{OFFSET_PX} px; best of +-{DZ_SLICES} slices\n")
   text += summary(d)
   print(text, end="")

@@ -42,6 +42,7 @@ SEED = 20261213
 PROCS = 5
 DET_WORKERS = 4
 K_MIN = (-1.0, 2.0)
+TILE_UM = 15.0
 
 
 def shuffle_runs(x, rng, um, shift_um=SHIFT_UM):
@@ -59,19 +60,37 @@ def shuffle_runs(x, rng, um, shift_um=SHIFT_UM):
   return y
 
 
-def lengths(polys, um, c):
-  """3D length (um) of the lines whose midpoint is in the window."""
+def rotate_tiles(x, rng, um, tile_um=TILE_UM):
+  """Rotate the hits of every TILE_UM x, y tile by one random angle
+  about the tile centre: local clumps survive, alignments across tiles
+  do not."""
+  t = tile_um / um[0]
+  key = np.floor(x[:, :2] / t).astype(np.int64)
+  _, inv = np.unique(key, axis=0, return_inverse=True)
+  ang = rng.uniform(0, 2 * np.pi, inv.max() + 1)[inv]
+  ctr = (key + 0.5) * t
+  v = x[:, :2] - ctr
+  y = x.copy()
+  y[:, 0] = ctr[:, 0] + v[:, 0] * np.cos(ang) - v[:, 1] * np.sin(ang)
+  y[:, 1] = ctr[:, 1] + v[:, 0] * np.sin(ang) + v[:, 1] * np.cos(ang)
+  return y
+
+
+def lengths(polys, um, c, scores=None):
+  """(3D length um, score) of the lines with their midpoint in the
+  window."""
   out = []
-  for p in polys:
+  for i, p in enumerate(polys):
     p = np.asarray(p, float)
     mid = p[[0, -1]].mean(axis=0)
     if (np.abs(mid[:2] - c) < tv.SCORE_PX).all():
-      out.append(np.linalg.norm(np.diff(p * um, axis=0), axis=1).sum())
+      out.append((np.linalg.norm(np.diff(p * um, axis=0), axis=1).sum(),
+                  np.nan if scores is None else scores[i]))
   return out
 
 
 def run_event(job):
-  ds, ev, seed, shift_um = job
+  ds, ev, seed, shift_um, mode = job
   truth = json.loads((ev / "truth.json").read_text())
   um = np.array([truth["pixel_um"], truth["pixel_um"],
                  truth["physical_dz_um"]])
@@ -85,7 +104,9 @@ def run_event(job):
   rows = []
   sr.WORKERS = DET_WORKERS
   args = SimpleNamespace(xy_scale=1.0, z_scale=None)
-  for kind, h in (("real", x), ("null", shuffle_runs(x, rng, um, shift_um))):
+  null = rotate_tiles(x, rng, um) if mode == "rotate" else \
+    shuffle_runs(x, rng, um, shift_um)
+  for kind, h in (("real", x), ("null", null)):
     h = h[((h[:, :2] >= lo) & (h[:, :2] < c + tv.WINDOW_PX)).all(axis=1)]
     # B' wants export coordinates with the window at the origin
     sh = np.r_[lo, 0.0]
@@ -99,12 +120,14 @@ def run_event(job):
     for name, (polys, sc) in found.items():
       ks = [None] if sc is None else K_MIN
       for k in ks:
-        sel = polys if k is None else [p for p, s in zip(polys, sc)
-                                       if s >= k]
+        keep = [True] * len(polys) if k is None else list(sc >= k)
+        sel = [p for p, f in zip(polys, keep) if f]
+        ssel = None if sc is None else sc[np.array(keep, bool)]
         tag = name if k is None else f"{name}{k:g}"
-        for length in lengths(sel, um, c):
+        for length, score in lengths(sel, um, c, ssel):
           rows.append({"dataset": ds, "event": ev.name, "kind": kind,
-                       "method": tag, "length_um": length})
+                       "method": tag, "length_um": length,
+                       "score": score})
   print(f"{ds}/{ev.name}: done", flush=True)
   return rows
 
@@ -129,19 +152,22 @@ def main() -> int:
   ap.add_argument("datasets", type=Path, nargs="+")
   ap.add_argument("--events-per-set", type=int, default=10)
   ap.add_argument("--shift-um", type=float, default=SHIFT_UM)
+  ap.add_argument("--mode", choices=("shift", "rotate"), default="shift",
+                  help="shift runs, or rotate TILE_UM tiles")
   ap.add_argument("--out", type=Path, default=OUT)
   args = ap.parse_args()
   args.out.mkdir(parents=True, exist_ok=True)
   jobs = []
   for d in args.datasets:
     evs = sorted(e for e in d.glob("ev*") if e.is_dir())
-    jobs += [(d.name, e, SEED + i, args.shift_um) for i, e in
+    jobs += [(d.name, e, SEED + i, args.shift_um, args.mode) for i, e in
              enumerate(evs[:args.events_per_set])]
   with ProcessPoolExecutor(PROCS) as pool:
     rows = [r for o in pool.map(run_event, jobs) for r in o]
   d = pd.DataFrame(rows)
   d.to_csv(args.out / "lines.csv", index=False)
-  text = f"{len(jobs)} events, runs shifted up to {args.shift_um} um\n"
+  text = (f"{len(jobs)} events, null {args.mode} (shift {args.shift_um} "
+          f"um, tile {TILE_UM} um)\n")
   text += summary(d)
   print(text, end="")
   (args.out / "summary.txt").write_text(text)
