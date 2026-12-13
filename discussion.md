@@ -3394,3 +3394,20 @@ Reading:
   do not decide it.
 - Short heavy prongs lack information at the 6 px hit grid; going back
   to the images (slice stack) looks necessary.
+
+## 2026-12-13 16:31 JST Plan (Claude, fullscan): line stage on 110 events and shuffled null (1); image-level line finder design (2)
+
+(1)
+- Add setting hy (seedfollow with B' polylines as proposals) to
+  twoview_recall.py.
+- Score base / sf / hy with rec_clean on 110 events, into
+  results/twoview_recall_lines/ (hits and base polylines linked from
+  the caches).
+- Null: new scripts/line_null.py.
+  - Run B' / sf / hy on hits moved randomly by +-15 um in x, y.
+  - Line counts and total length per length bin, next to the real
+    hits. v26 event windows (20 events).
+  - Output: results/line_null/.
+(2)
+- Design a 3D line finder on the images (slice stack) with Fable. No
+  implementation yet.
