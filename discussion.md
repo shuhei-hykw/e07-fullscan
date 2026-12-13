@@ -3552,3 +3552,36 @@ Caveats:
 - The hit values changed between the two runs (alpha .57 -> .29). The
   second run also maximised over shift and angle on the null; the
   sample was the same 20 events.
+
+## 2026-12-13 17:22 JST Result (Claude, fullscan): richer export and oriented hit S/N
+
+- Added export_hits_grid(rich=True) in module/matlab_export.py; the
+  default is unchanged.
+  - Extra columns: component id, component pixel count, component and
+    cell orientation and elongation (pixel PCA), mean and max
+    intensity.
+- scripts/export_rich.py: run on 20 events. The first 4 columns match
+  the cached hits on every event. Output: results/export_rich/.
+- scripts/rich_hit_snr.py: same truth pieces and null as
+  image_track_snr (plain mode). count reproduces the earlier hit values.
+- orient: sum of n over points in the box whose cell orientation is
+  within 15 deg and whose elongation is at least .5.
+- Share above the null 1e-3 quantile (count -> orient):
+
+| L, W | LLHe6 | alpha | deuteron | hyperHe5 | triton | proton | pi- |
+|---|---|---|---|---|---|---|---|
+| 20, 2 | 1.00 -> 1.00 | .57 -> .71 | .93 -> .93 | .90 -> .80 | .76 -> .84 | .20 -> .23 | .03 -> .03 |
+| 20, 6 | .67 -> .67 | .29 -> .52 | .87 -> .87 | .50 -> .60 | .35 -> .74 | .10 -> .16 | .02 -> .04 |
+| 10, 2 | .75 -> .67 | .43 -> .53 | .73 -> .77 | .46 -> .68 | .49 -> .71 | .13 -> .20 | .03 -> .04 |
+
+- At the 1e-4 quantile (10, 2): LLHe6 .08 -> .42, triton .08 -> .38.
+- Component-level orientation (orient_c) is worse than the cell-level
+  one; components merge with background grains.
+- Reading:
+  - Orientation helps the heavy tracks (W 6: alpha .29 -> .52, triton
+    .35 -> .74).
+  - It does not help protons or pi-. Their points are sparse round
+    grains with no orientation, so binary points run out of
+    information for light particles here.
+  - ML baseline: proton .23, alpha .71 (L 20, W 2, 1e-3). Fable's
+    proposed pass marks (proton .4, alpha .8) are well above it.

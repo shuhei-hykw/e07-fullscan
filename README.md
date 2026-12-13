@@ -404,9 +404,26 @@ collapsed hits). `line_truth_stats.py` measures the hit residuals,
 gaps and z runs along the truth tracks. `star_score.py`,
 `star_at_cands.py` and `cand_ceiling.py` test a hit-level star score
 and the candidate-stage ceiling per visible-arm tier.
+`line_null.py` reruns B', `sf` and `hy` (sf seeded by B' pieces) on a
+null point cloud (`--mode shift`: runs moved by +-`--shift-um`;
+`--mode rotate`: every 15 um tile rotated about its centre) and
+counts lines per length bin, real vs null. `image_track_snr.py`
+compares an optical-density box statistic with the hit count on
+truth pieces against a random null (`--robust`: sub-box minimum,
+shift / angle search, tile-median background). `export_rich.py`
+writes the production hits with per-hit shape columns
+(`export_hits_grid(rich=True)`: component id and size, component and
+cell orientation and elongation, intensity), and `rich_hit_snr.py`
+measures the oriented hit statistics on the same truth pieces.
 
 ```bash
 D=../e07-g4-hypernuclei/data/images
+python scripts/line_null.py $D/twoview_v26_nagara30_A \
+  $D/twoview_v26_nagara80_A --events-per-set 5 --mode rotate
+python scripts/export_rich.py $D/twoview_v26_nagara30_A \
+  $D/twoview_v26_nagara80_A --events-per-set 10
+python scripts/rich_hit_snr.py $D/twoview_v26_nagara30_A \
+  $D/twoview_v26_nagara80_A --events-per-set 10
 python scripts/twoview_recall.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --settings base:1 oracle:0 sf:-1
 python scripts/line_truth_stats.py $D/twoview_v26_nagara30_A \

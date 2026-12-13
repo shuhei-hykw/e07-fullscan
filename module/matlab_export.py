@@ -76,6 +76,12 @@ from module.ridge_mask import rs_mask
 
 # MATLAB column layout for the hit pixel list (see detect_tracks.m).
 _PL_VARNAMES = ["x", "y", "z", "n", "sheet", "id"]
+# Extra per-hit columns of export_hits_grid(rich=True), after the above:
+# component label within the slice, component pixel count, component
+# and cell pixel-PCA orientation (rad, [0, pi)) and elongation
+# (1 - minor / major eigenvalue), mean and max intensity over the cell.
+_RICH_VARNAMES = ["comp", "comp_n", "comp_ang", "comp_elong", "cell_ang",
+                  "cell_elong", "int_mean", "int_max"]
 # No track segmentation exists for real data, so sheet/id are placeholders.
 _SHEET_PLACEHOLDER = 0
 _ID_PLACEHOLDER = 0
@@ -195,7 +201,8 @@ def export_hits(
     block[:, 5] = _ID_PLACEHOLDER
     cols.append(block)
   if not cols:
-    return np.empty((0, len(_PL_VARNAMES)), dtype=np.float64)
+    return np.empty((0, len(_PL_VARNAMES) + len(_RICH_VARNAMES) * rich),
+                    dtype=np.float64)
   return np.concatenate(cols, axis=0)
 
 
@@ -374,10 +381,27 @@ def remove_unaligned_noise_v2(
   return out
 
 
+def _pca_shape(mask: np.ndarray) -> tuple[float, float]:
+  """(orientation in [0, pi), elongation 1 - l_min / l_max) of a mask's
+  pixels; (0, 0) for a single pixel."""
+  ys, xs = np.nonzero(mask)
+  if len(xs) < 2:
+    return 0.0, 0.0
+  cxx, cyy = xs.var(), ys.var()
+  cxy = ((xs - xs.mean()) * (ys - ys.mean())).mean()
+  ang = 0.5 * np.arctan2(2.0 * cxy, cxx - cyy) % np.pi
+  tr, det = cxx + cyy, cxx * cyy - cxy * cxy
+  disc = np.sqrt(max(tr * tr / 4.0 - det, 0.0))
+  l_max, l_min = tr / 2.0 + disc, tr / 2.0 - disc
+  return float(ang), float(1.0 - l_min / l_max) if l_max > 0 else 0.0
+
+
 def weighted_grid_hits(
   binary: np.ndarray, intensity: np.ndarray, cell: int = _GRID_CELL_PX,
+  rich: bool = False,
 ) -> np.ndarray:
-  """Return (cx, cy, n) hits: connected components for grouping, then one
+  """Return (cx, cy, n) hits (plus the ``_RICH_VARNAMES`` columns when
+  ``rich``): connected components for grouping, then one
   intensity-weighted hit per occupied ``cell`` x ``cell`` cell *within*
   each component.
 
@@ -416,9 +440,19 @@ def weighted_grid_hits(
     sub_intensity = (
       intensity[y:y + h, x:x + w].astype(np.float64) * sub_mask
     )
+    comp = (lbl, float(area)) + _pca_shape(sub_mask) if rich else ()
+
+    def _extra(m, v):
+      if not rich:
+        return ()
+      vals = v[m]
+      return comp + _pca_shape(m) + (float(vals.mean()),
+                                     float(vals.max()))
+
+    box_int = intensity[y:y + h, x:x + w]
     if max(w, h) <= cell:
       cx, cy = _weighted_centroid(sub_intensity, sub_mask, x, y)
-      out.append((cx, cy, float(area)))
+      out.append((cx, cy, float(area)) + _extra(sub_mask, box_int))
       continue
     skel = skeletonize(sub_mask)
     skel_intensity = (
@@ -438,9 +472,12 @@ def weighted_grid_hits(
         else:
           skel_blk_int = skel_intensity[gy:gy + cell, gx:gx + cell]
         cx, cy = _weighted_centroid(skel_blk_int, skel_blk_mask, x + gx, y + gy)
-        out.append((cx, cy, float(n_px)))
+        out.append((cx, cy, float(n_px)) + _extra(
+          sub_mask[gy:gy + cell, gx:gx + cell],
+          box_int[gy:gy + cell, gx:gx + cell]))
   if not out:
-    return np.empty((0, 3), dtype=np.float64)
+    return np.empty((0, 3 + len(_RICH_VARNAMES) * rich),
+                    dtype=np.float64)
   return np.array(out, dtype=np.float64)
 
 
@@ -457,8 +494,10 @@ def export_hits_grid(
   classifier=None,
   z_range: tuple[int, int] | None = None,
   mask: str = "otsu",
+  rich: bool = False,
 ) -> np.ndarray:
-  """Build the MATLAB hit pixel list ``pl`` (N x 6) via component-grouped
+  """Build the MATLAB hit pixel list ``pl`` (N x 6; N x 14 with the
+  ``_RICH_VARNAMES`` columns appended when ``rich``) via component-grouped
   grid binning (see ``weighted_grid_hits``).
 
   Each slice is binarized independently, then reduced to one
@@ -516,10 +555,12 @@ def export_hits_grid(
         classifier=classifier)
     elif denoise_method != "off":
       raise ValueError(f"unknown denoise_method: {denoise_method!r}")
-    hits = weighted_grid_hits(binary, fog, cell)
+    hits = weighted_grid_hits(binary, fog, cell, rich)
     if hits.shape[0] == 0:
       continue
-    block = np.empty((len(hits), len(_PL_VARNAMES)), dtype=np.float64)
+    block = np.empty((len(hits), len(_PL_VARNAMES) +
+                      len(_RICH_VARNAMES) * rich), dtype=np.float64)
+    block[:, len(_PL_VARNAMES):] = hits[:, 3:]
     block[:, 0] = hits[:, 0] + _ORIGIN_OFFSET    # x = col
     block[:, 1] = hits[:, 1] + _ORIGIN_OFFSET    # y = row
     block[:, 2] = (z - lo) + _ORIGIN_OFFSET      # z within the window
@@ -528,7 +569,8 @@ def export_hits_grid(
     block[:, 5] = _ID_PLACEHOLDER
     cols.append(block)
   if not cols:
-    return np.empty((0, len(_PL_VARNAMES)), dtype=np.float64)
+    return np.empty((0, len(_PL_VARNAMES) + len(_RICH_VARNAMES) * rich),
+                    dtype=np.float64)
   return np.concatenate(cols, axis=0)
 
 
