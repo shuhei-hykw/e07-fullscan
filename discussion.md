@@ -3510,3 +3510,45 @@ Chance-controlled operating point (scripts/line_null.py --mode rotate,
   null therefore holds some real lines, and the cuts come out strict.
 - The original score (score 2 = 0.01 chance lines per window) is too
   lenient by orders of magnitude.
+
+## 2026-12-13 17:14 JST Plan (Claude, fullscan): toward ML segmentation; richer export
+
+The user asked whether ML segmentation (after Kasagi's code) is
+needed. Discussed with Fable: go ahead, but the main risk is the gap
+between synthetic and real images. Three parallel steps:
+
+1. **Richer export** (fullscan, 1 day)
+   - Per hit: component id, pixel count, darkness (mean, min),
+     component orientation and elongation (PCA of the cell's pixels),
+     consecutive-slice run.
+   - On 20 events, measure the S/N of orientation-consistent points in
+     a tube (weighted by n), in the same form as image_track_snr. This
+     is the baseline ML has to beat.
+   - Output: results/export_rich/ (planned).
+2. **Ask the peer (e07-g4-hypernuclei) for fully synthetic views at
+   0.507 um/px, 58 slices**, with labels.npz and grains.npz.
+   - The existing fully synthetic sets (v19-v24) are 0.289 um/px only.
+   - Vary blur, depth of field, contrast, fog density, grain size,
+     illumination and slice step (3-4 um) widely.
+3. **Compare track cross-sections**, synthetic vs real (width,
+   darkness, gaps, depth spread).
+   - Then the minimal ML run:
+     - input: 2.5D (3-5 slices);
+     - output: track probability and doubled-angle orientation;
+     - labels: centre line drawn as a band about 3 px wide, invisible
+       stretches not positive, two classes;
+     - embedded images used only as a positives-only term on signal
+       pixels.
+   - Evaluate on v26: (3a) oriented S/N, (3b) rec_clean calibrated with
+     the rotation null.
+   - Proposed pass marks: transfer >= 80 % of the synthetic validation
+     value; proton S/N >= .4, alpha >= .8; rec_clean >= .25 at 10
+     chance lines per window; length-matched AUC on the manual labels
+     >= .7.
+
+Caveats:
+- Dropping the image route only says that hand-made boxes lost.
+  Minimum over sub-boxes of L 20 is unfair to LLHe6 (about 16 px).
+- The hit values changed between the two runs (alpha .57 -> .29). The
+  second run also maximised over shift and angle on the null; the
+  sample was the same 20 events.
