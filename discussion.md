@@ -3345,3 +3345,52 @@ results/line_stats/):
   - The pi- oracle .76 relies on bridging gaps. If only gaps <= 10 um
     may be crossed, its ceiling is about .43.
 - Scoring of B' stage-1 segments alone (seg1) is still running.
+
+## 2026-12-13 16:16 JST Result (Claude, fullscan): line-stage rebuild, round 1 (nagara30_A, 10 events, 76 tracks)
+
+New module/seedfollow.py (grid-free; seeds and tube-run growth on
+collapsed points):
+- Elliptic tube W_XY 2 / W_Z 6 um. Growth with gap 10 um; lines of
+  >= 40 um regrow with gap 20 um.
+- Likelihood end cut, then trim. Acceptance by the expected chance
+  count (Poisson tail x seeds).
+- A hybrid (hy) grows B' polyline pieces first, as proposals.
+- twoview_recall.py gains rec_clean (coverage by polylines with >= half
+  of their own length on the track) and the setting sf.
+
+B' stage 1 alone (seg1, 110 events, 3D 15 deg): rec .225 (control
+.015), overrun .17; after integration (base) .260 and .47. So the
+proposals come from the integrated polylines.
+
+Comparison (xy 15 deg, 3 px, +-2 slices; 3D 15 deg in brackets):
+
+| lines | rec | clean only | control | overrun | segments / window |
+|---|---|---|---|---|---|
+| B' base | .443 (.246) | .240 (.157) | .041 | .53 | 4,808 |
+| new (sf) | .328 (.165) | .254 (.144) | .020 | .33 | 2,287 |
+| hybrid (hy) | .348 (.208) | .271 (.168) | .025 | .38 | 2,324 |
+| oracle line | .818 (.685) | .798 (.657) | .021 | - | - |
+
+- B' only looked better on short heavy prongs because of bridging lines
+  through the vertex. LLHe6 clean: B' .00, sf .17, hy .20.
+- Loss breakdown: the best line from an on-track seed reaches only .36.
+  Seeding and dedupe lose almost nothing; growth and the small number
+  of points do.
+  - A short heavy prong (LLHe6, 13 um) has 2.8 collapsed points on the
+    6 px grid.
+- Tried without gain: tube 3 um, no dedupe, W_Z 8 um, whitened PCA,
+  likelihood end cut, heavy-point (z run >= 3) acceptance layer.
+- z offset (hits vs truth): of the per-track median variance
+  (24 um^2), 6 is between events and 20 within. Tracks with >= 30 hits:
+  std 2.9 um. No dip correlation; median slope 1.00. Not a truth
+  alignment problem; the yardstick stays at +-2 slices.
+
+Reading:
+- On the export hits (6 px grid), B', the new finder and the hybrid
+  give about the same clean coverage (.24-.27). The new finder has
+  about half the segments, control and overrun.
+- Most of the gap to the oracle (.80) is knowing which hits belong to
+  the track, plus bridging gaps; without truth, point positions alone
+  do not decide it.
+- Short heavy prongs lack information at the 6 px hit grid; going back
+  to the images (slice stack) looks necessary.

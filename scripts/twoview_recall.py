@@ -16,6 +16,8 @@ Z_TOL_SLICES and ANGLE_DEG in 3D):
             HIT_R_PX / Z_TOL_SLICES (the ceiling for any line stage)
   rec       share covered by any polyline; *_ctl is the same with the
             truth moved CONTROL_PX in x (chance level)
+  rec_clean share covered by polylines with >= CLEAN_SHARE of their
+            own length on this track (no bridges through it)
   best      share covered by the single best polyline
   n_frag    polylines that cover >= MIN_SHARE of the track's points
   overrun   of the polylines that cover the track, the share of their
@@ -60,6 +62,7 @@ CONTROL_PX = 80.0        # truth shifted in x for the chance level
 HIT_R_PX = 5.0           # hit ceiling radius (export cell is 6 px)
 STEP_PX = 1.0            # polyline resampling step in x, y
 MIN_SHARE = 0.1
+CLEAN_SHARE = 0.5      # polyline share on the track for rec_clean
 MIN_POINTS = 5           # track points inside the scored window
 LEN_BINS_UM = (0, 20, 50, 100, np.inf)
 DIP_BINS_DEG = (0, 30, 60, 90.01)
@@ -79,6 +82,7 @@ A_METHODS = ("A", "A3d")
 # within HIT_R_PX / Z_TOL_SLICES of it -- the best a line stage could
 # do with these hits, under the same scoring.
 ORACLE = "oracle"
+SF = "sf"              # seed-follow lines; value = min significance
 SEG1 = "seg1"          # B' stage-1 segments (name prefix)
 
 
@@ -168,6 +172,18 @@ def score_tracks(truth, polys, hits, lo, hi):
         on = (d2 <= FAR_PX) & \
           (np.abs(s[far, 2] - sig_all[k2, 2]) <= FAR_SLICES)
         over_sig = float(on.sum() / len(s))
+    # Clean coverage: only polylines with >= CLEAN_SHARE of their own
+    # samples on this track (FAR_PX / FAR_SLICES) count
+    clean = set()
+    if cnt:
+      qt = cKDTree(q[:, :2])
+      for j in cnt:
+        s = src[sid == j]
+        d, k = qt.query(s[:, :2])
+        on = (d <= FAR_PX) & (np.abs(s[:, 2] - q[k, 2]) <= FAR_SLICES)
+        if on.mean() >= CLEAN_SHARE:
+          clean.add(j)
+    rec_clean = float(np.mean([any(j in clean for j in h) for h in hit]))
     hit_rec = hit_ctl = np.nan
     if htree is not None:
       for tag, pts in (("rec", q), ("ctl", qc)):
@@ -190,6 +206,7 @@ def score_tracks(truth, polys, hits, lo, hi):
                  "best": max(cnt.values()) / len(q) if cnt else 0.0,
                  "n_frag": len(frag), "overrun": over,
                  "overrun_sig": over_sig, "hit_rec": hit_rec,
+                 "rec_clean": rec_clean,
                  "hit_ctl": hit_ctl})
   return rows
 
@@ -311,6 +328,18 @@ def oracle_lines(truth, hits):
   return polys
 
 
+def sf_lines(fp, hits, k_min):
+  """Seed-follow segments with significance >= k_min (cached run)."""
+  if fp.exists():
+    z = np.load(fp)
+    seg, sig = z["seg"], z["sig"]
+  else:
+    from module.seedfollow import Finder
+    seg, sig = Finder(hits).segments()
+    np.savez_compressed(fp, seg=seg, sig=sig)
+  return [seg[:, :, i] for i in np.nonzero(sig >= k_min)[0]]
+
+
 def run_event(job):
   ev, settings, out = job
   truth = json.loads((ev / "truth.json").read_text())
@@ -332,7 +361,10 @@ def run_event(job):
   rows = []
   for name, s in settings:
     fp = out / f"{ev.parent.name}_{ev.name}_{name}_poly.npz"
-    if fp.exists():
+    if name.startswith(SF):
+      polys = sf_lines(out / f"{ev.parent.name}_{ev.name}_{SF}_poly.npz",
+                       x[keep] - _ORIGIN_OFFSET, s)
+    elif fp.exists():
       z = np.load(fp)
       polys = np.split(z["xyz"], np.cumsum(z["n"])[:-1])
     elif name == ORACLE:
@@ -377,6 +409,7 @@ def summary(df):
              hit_ctl=("hit_ctl", "mean"), rec=("rec", "mean"),
              rec_ctl=("rec_ctl", "mean"), best=("best", "mean"),
              best_good=("best", lambda b: (b >= 0.5).mean()),
+             rec_clean=("rec_clean", "mean"),
              n_frag=("n_frag", "mean"), overrun=("overrun", "mean"),
              overrun_sig=("overrun_sig", "mean"))
   out = [df.groupby("setting").agg(**agg)]
