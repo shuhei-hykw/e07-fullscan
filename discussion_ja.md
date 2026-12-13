@@ -3275,3 +3275,29 @@ Fable の助言（下の 2 点）に従った。
 - Fable は報告に同意した。次は、どちらもユーザーの了承が要る。
   - 人の判定（おとりつきの盲検、端の層つき）。
   - 全 2,000 視野の本走（N = 100 の切りで、score、端からの距離、rich export を保存）。
+
+## 2026-12-13 23:59 JST — 計画: 全視野の o2 本走と線の盲検判定（どちらもユーザーが了承）
+
+- 新しく scripts/fullscan_oriented.py を作る（担当）。
+  - 入力は AREA00 IMAGE00_AREA00 の 2,025 視野。
+  - 出力は results/fullscan_oriented。中身は views/<stem>_rich.npy、views/<stem>_lines.npz、classifier.pkl、manifest.json、cuts.json、lines.parquet、views.csv、summary.txt。
+  - 視野ごとに、rich export と、o2 の実の線・rot15 の帰無の線を作る。保存するもの:
+    - 切る前の全線分
+    - 点の所属（rich export の行番号）
+    - ステージの x、y、z と、乱数の種
+  - 分類器は 1 回だけ学習して保存し、そのハッシュを manifest に記録する。
+  - BLAS のスレッドは 1 に固定する。
+  - 書き込みは原子的にし、再実行では途中から再開できるようにする。
+  - 切りは、合わせた帰無から N = 100、30、10 で決める。学習ラベルのある視野には、印をつける。
+- module/seedfollow.py に、opt-in の segments(detail=True) を足す。
+  - 線分ごとに、線の番号、点数、所属の点を返す。
+  - 既定の出力は変わらない（VX21VY21 で確認済み）。
+- 本走の前に、試走を results/fullscan_oriented_pilot で行う。
+  - 対象は 20 視野（以前の 9 視野と、面の隅・中央）。
+  - 確かめること: results/real_oriented との一致、worker あたりのメモリの山、止めてからの再開。
+- 判定（本走の後）:
+  - 実の o2 の線を約 200 本。
+  - うち約 2 割は、おとりにする。視野ごとの rot15 の帰無の線を同じ切りで取り、長さ・伏角・深さ・端からの距離を実の線にそろえる。
+  - 別の層として、N = 100 の切りを通らない線を約 20 本入れる。任意で、v26 の既知の信号の線を 10〜15 本入れる。
+  - 集計の方法は、回答を見る前に決めておく。
+  - key は手元だけに置く。

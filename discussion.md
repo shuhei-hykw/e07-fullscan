@@ -3818,3 +3818,26 @@ denoising)
 - Fable agrees to report; next (user approval needed): blind human
   labelling with decoys and a border stratum; full 2,000-view run at
   N = 100 saving score, border distance and the rich export.
+
+## 2026-12-13 23:59 JST — Plan: full-scan o2 run and blind line labelling (user approved both)
+
+- New scripts/fullscan_oriented.py (owned). Input: AREA00 IMAGE00_AREA00, 2,025
+  views. Output: results/fullscan_oriented/{views/<stem>_rich.npy,
+  views/<stem>_lines.npz, classifier.pkl, manifest.json, cuts.json,
+  lines.parquet, views.csv, summary.txt}.
+  - Per view: rich export, o2 real and rot15 null lines, all segments before
+    any cut, with point membership (rich-export rows), stage x/y/z and seed.
+  - Classifier trained once and pickled; hash in the manifest. BLAS threads
+    set to 1. Writes are atomic; a rerun resumes.
+  - Cuts from the pooled null at N = 100, 30, 10; labelled views flagged.
+- module/seedfollow.py: opt-in Finder.segments(detail=True) returns line id,
+  point count and members per segment; the default output is unchanged
+  (checked on VX21VY21).
+- Pilot first: results/fullscan_oriented_pilot, 20 views (the 9 earlier real
+  views plus corners and centre), check against results/real_oriented, peak
+  memory per worker, stop and resume.
+- Labelling (after the run): about 200 real o2 lines, about 20 % decoys from
+  the per-view rot15 null at the same cut, matched in length, dip, depth and
+  border distance. Extra strata: about 20 lines under the N = 100 cut, and
+  optionally 10 to 15 known v26 signal lines. Analysis fixed before reading
+  answers. Key kept local only.

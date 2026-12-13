@@ -91,9 +91,9 @@ class Config:
   weight_cap: float = 0.0   # x median weight; 0: no cap
 
 
-def collapse(x):
+def collapse(x, with_group=False):
   """Merge consecutive-slice runs within one cell into their mean (of
-  every column)."""
+  every column); with_group also returns input row -> collapsed point."""
   cx = np.round(x[:, 0] / CELL_PX).astype(np.int64)
   cy = np.round(x[:, 1] / CELL_PX).astype(np.int64)
   o = np.lexsort((x[:, 2], cy, cx))
@@ -102,8 +102,11 @@ def collapse(x):
               (np.diff(x[:, 2]) > RUN_GAP_SLICES)]
   g = np.cumsum(new) - 1
   n = np.bincount(g)
-  return np.stack([np.bincount(g, x[:, k]) / n
-                   for k in range(x.shape[1])], 1), n
+  grp = np.empty(len(g), np.int64)
+  grp[o] = g
+  out = np.stack([np.bincount(g, x[:, k]) / n
+                  for k in range(x.shape[1])], 1)
+  return (out, n, grp) if with_group else (out, n)
 
 
 def local_density(p, box):
@@ -136,7 +139,7 @@ class Finder:
     self.cfg = cfg
     self.um = np.asarray(cfg.um, float)
     self.w = np.array([cfg.w_xy_um, cfg.w_xy_um, cfg.w_z_um])
-    p, run = collapse(np.asarray(hits, float))
+    p, run, self.group = collapse(np.asarray(hits, float), True)
     self.ang = None
     if cfg.ang_tol_deg > 0 and p.shape[1] >= 5:
       self.ang = 0.5 * np.arctan2(p[:, 4], p[:, 3]) % np.pi
@@ -365,9 +368,12 @@ class Finder:
       owner[chain] = True
     return keep
 
-  def _pieces(self, q):
-    """Straight pieces of ordered points q, split at the worst point."""
+  def _pieces(self, chain):
+    """Straight pieces (end points, point indices) of an ordered chain,
+    split at the worst point."""
     c = self.cfg
+    chain = np.asarray(chain)
+    q = self.p[chain]
     m, v = _fit(q, self.w)
     r, t = self._perp(q - m, v)
     length = np.ptp(t)
@@ -377,16 +383,33 @@ class Finder:
       ok = (along >= c.split_min_um) & (along <= length - c.split_min_um)
       if ok.any():
         k = int(np.argmax(np.where(ok, r, -1)))
-        return self._pieces(q[:k + 1]) + self._pieces(q[k:])
-    return [np.stack([m + t.min() * v, m + t.max() * v])]
+        return self._pieces(chain[:k + 1]) + self._pieces(chain[k:])
+    return [(np.stack([m + t.min() * v, m + t.max() * v]), chain)]
 
-  def segments(self, proposals=()):
-    """(segments (2, 3, M) in px / slice, line score per segment)."""
-    segs, scores = [], []
-    for chain, sc in self.lines(proposals):
-      for e in self._pieces(self.p[chain]):
+  def segments(self, proposals=(), detail=False):
+    """(segments (2, 3, M) in px / slice, line score per segment).
+    detail=True adds a dict: line id per segment and, per segment, the
+    input rows of its points (members, flat, split at offsets)."""
+    segs, scores, line, members = [], [], [], []
+    for li, (chain, sc) in enumerate(self.lines(proposals)):
+      for e, idx in self._pieces(chain):
         segs.append(e / self.um)
         scores.append(sc)
+        line.append(li)
+        members.append(idx)
     if not segs:
-      return np.zeros((2, 3, 0)), np.zeros(0)
-    return np.stack(segs, axis=2), np.array(scores)
+      out = np.zeros((2, 3, 0)), np.zeros(0)
+    else:
+      out = np.stack(segs, axis=2), np.array(scores)
+    if not detail:
+      return out
+    inv = np.argsort(self.group, kind="stable")
+    start = np.searchsorted(self.group[inv], np.arange(len(self.p)))
+    stop = np.r_[start[1:], len(inv)]
+    rows = [np.concatenate([inv[start[i]:stop[i]] for i in idx])
+            if len(idx) else np.zeros(0, np.int64) for idx in members]
+    n = np.array([len(r) for r in rows], np.int64)
+    flat = np.concatenate(rows) if rows else np.zeros(0, np.int64)
+    return out + (dict(line=np.array(line, np.int64),
+                       n_points=np.array([len(i) for i in members]),
+                       members=flat, offsets=np.r_[0, np.cumsum(n)]),)

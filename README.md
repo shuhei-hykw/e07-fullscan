@@ -443,6 +443,16 @@ distance to the image border. `real_oriented_repro.py score` also
 reports a plate-fixed null (`pnull`: the same tile rotation in
 overlapping views) and a loose match against the other view at
 N = 100.
+`fullscan_oriented.py run` runs `o2` on every full-scan view (the
+rich export, real and rot15 null lines with every segment before any
+cut, its point members as rich-export rows via
+`Finder.segments(detail=True)`, stage position and seed; resumable,
+spawn workers since the export uses CUDA, classifier trained once and
+hashed in `manifest.json`); `fullscan_oriented.py cut` sets the cuts
+from the pooled null of all views and writes `lines.parquet` (each
+segment over the N = 100 cut with plate coordinates, score, dip,
+border distance and the tightest N it passes; not merged across
+views) and the per-view checks in `views.csv`.
 
 ```bash
 D=../e07-g4-hypernuclei/data/images
@@ -458,6 +468,7 @@ python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
 python scripts/long_tube_snr.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --null-rotate --cover
 python scripts/real_oriented_repro.py extract   # then lines, score
+python scripts/fullscan_oriented.py run        # then cut
 python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --events-per-set 1000 --variants o2 \
   --fixed-cuts results/real_oriented/cuts.json --save-lines \

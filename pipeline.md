@@ -292,6 +292,22 @@ pytest -m slow tests/test_graphdet.py         # 両方
 
 ---
 
+## 向きつきの線探し o2（③の新しい本線、全視野の本走中）
+
+- 入口: `scripts/fullscan_oriented.py run`（続けて `cut`）。
+- 入力: 全 2,025 視野。
+- ②の段: rich export（`export_hits_grid(rich=True)`、分類器デノイズ、Otsu mask、cell 6）。
+  - 分類器は 1 回だけ学習して `classifier.pkl` に置き、そのハッシュを `manifest.json` に残す。
+- ③の段: 細長さ .5 以上のセルを使う。`module/seedfollow.Finder`、Config は `oriented_lines.VARIANTS["o2"]`（向きの許容 15°、最小 4 点、重みなし）。
+- 帰無: 15 µm のタイルを回す rot15。
+- 出力: `results/fullscan_oriented/`
+  - `views/<stem>_rich.npy`、`views/<stem>_lines.npz`（切る前の全線分、score、点の所属＝rich の行番号、ステージ位置、乱数の種）
+  - `cuts.json`: 合わせた帰無から、1 窓（640 × 640 px）あたりの偶然の線 N = 100、30、10 で決めた切り。長短（20 µm）は別。
+  - `lines.parquet`: N = 100 を通る線分。乾板座標、score、伏角、自分の端からの距離、通る最も厳しい N を持つ。視野をまたいだ重複は、整理していない。
+  - `views.csv`: 視野ごとの品質の確認用。
+- 運用: 自分の視野の端から 300 px 以上で検出した線を採る。hit の裏づけの閾値は、人の判定の後に決める。
+- 試走（20 視野）: 1 視野 約 190 s（20 並列で、export 約 150 s、実の線 24 s、帰無 17 s）。RAM は合計 28 GB、GPU は 9.3 GB。
+
 ## 手法をまたぐ部品
 
 | 部品 | 場所 | 用途 |
