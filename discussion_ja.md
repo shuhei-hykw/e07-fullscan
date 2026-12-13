@@ -3172,3 +3172,45 @@ Fable の助言（下の 2 点）に従った。
 - B' は折れ線の長さの切り（results/line_null_rot から求めた BASE_CUTS）で、sf は SF_CUTS で比べる。
 - 入力は results/export_rich（110 事象）と results/twoview_recall_lines。
 - 出力は results/oriented_lines_v2/{tracks.csv, summary.txt}。旧 results/oriented_lines は残す。
+
+## 2026-12-13 20:40 JST — 結果と次: 重みつきの向きつき sf（v2）、v3 の計画
+
+- results/oriented_lines_v2（110 事象）の rec_clean。帰無は rot15、切りは 1 窓あたり偶然の線（20 µm 以上）が 10 本の点。
+  - B' .009、sf .037、o2 .155、o2wm2 .195。
+  - 粒子別では LLHe6 が .02 → .12、hyperHe5 が .07 → .15、triton が .34 → .43。
+- 偶然の線は、rot5 と rot15shuf のほうが rot15 より少ない。したがって rot15 が保守的な帰無。
+- Fable の意見:
+  - rot15 を本線にし、rot5 を楽観側の幅とする。
+  - 同じ切りで、20 µm 未満の線の実と帰無の本数を報告する。
+  - 帰無は偽の線の下限にすぎない。
+  - 事象を偶奇に分け、ブートストラップで幅をつける。
+  - 別の重みを試す前に、重みに上限をかける。
+  - そのあと実視野に進む。3〜4 視野で rot15 の切りが成り立つかを確かめ、隣の視野での再現を A／B 側の ε と比べる。
+- v3 の計画:
+  - module/seedfollow.py に opt-in の `weight_pow` と `weight_cap` を足す。
+  - oriented_lines.py の変種は o2、o2wm2、o2wcm2（中央値の 3 倍で頭打ち）、o2wsm2（平方根）。
+  - 短い線と長い線の実と帰無の本数、偶奇の半分、ブートストラップを出す。
+  - 出力は results/oriented_lines_v3。
+
+## 2026-12-13 21:00 JST — v3 の結果と v4 の計画: 短い線に別の切り
+
+- results/oriented_lines_v3 で、rot15 の切り（長い偶然の線が 1 窓 10 本）では、20 µm 未満の線は偶然の線が支配的だった。
+  - 1 窓あたり帰無と実で、o2wm2 は 168 本と 108 本、o2 は 28 本と 37 本。rot5 でも同じ。
+  - v2 で見えた短い枝の伸びは、偶然を抑えた結果ではない。
+- 偶奇の半分はそろっている。o2wm2 の N = 10 で .169 と .222、ブートストラップの幅は .184〜.206。
+- 上限つきと平方根の重みは、長い線の rec_clean を下げる（.166 と .185、対して .195）。
+- v4 では、帰無の短い線も 1 窓 N 本以下になる 2 本目の切りを入れる。sf と B' は短い線を捨てて比べる。出力は results/oriented_lines_v4。
+
+## 2026-12-13 21:15 JST — v4 の結果: 短い線も抑えると、重みは効かない
+
+- results/oriented_lines_v4 の rec_clean。帰無は rot15、偶然の線は 1 窓あたり長い線 10 本と短い線 10 本。
+  - o2 .146、o2wsm2 .146、o2wcm2 .138、o2wm2 .133、sf .037、B' .009。
+  - 粒子別（o2）は LLHe6 .01、alpha .16、deuteron .61、hyperHe5 .07、proton .24、triton .32、pi− .03。
+- 短い重い枝は、単独の線としては偶然と区別できない（look-elsewhere）。後で頂点に条件づけた探索が要る。
+- 提案は次のとおり。Fable に相談中。
+  - 線探しは o2（重みなし、最小 4 点）にする。
+  - 次は実視野に進む。
+    - VX/VY 21〜23 の rich export を作る。
+    - rot15 の切りを実視野で校正する。
+    - segment_repro で、再現を帰無・対照と比べる。
+    - twoview の A／B 側から ε を測る。

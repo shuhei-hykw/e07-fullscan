@@ -3708,3 +3708,45 @@ denoising)
 - Input: results/export_rich (110 events), results/twoview_recall_lines.
   Output: results/oriented_lines_v2/{tracks.csv, summary.txt}. The old
   results/oriented_lines stays.
+
+## 2026-12-13 20:40 JST — result and next: weighted oriented sf (v2), plan v3
+
+- results/oriented_lines_v2 (110 events, rot15 null, N = 10 chance
+  lines >= 20 um per window, rec_clean): B' .009, sf .037, o2 .155,
+  o2wm2 .195 (LLHe6 .02 -> .12, hyperHe5 .07 -> .15, triton .34 ->
+  .43). rot5 and rot15shuf give fewer null lines than rot15, so rot15
+  is the conservative null.
+- Fable: keep rot15 (rot5 as the optimistic side); report lines
+  < 20 um real vs null at the same cut; null = lower bound on fakes;
+  even / odd split and event bootstrap; cap the weights before trying
+  other weights; then real views (rot15 cut check on 3-4 views,
+  adjacent-view reproduction against epsilon from the A / B sides).
+- Plan v3: module/seedfollow.py `weight_pow`, `weight_cap` (opt-in);
+  oriented_lines.py variants o2, o2wm2, o2wcm2 (cap 3 x median),
+  o2wsm2 (square root); short / long line counts real vs null;
+  even / odd halves and bootstrap. Output results/oriented_lines_v3.
+
+## 2026-12-13 21:00 JST — v3 result, plan v4: separate cut for short lines
+
+- results/oriented_lines_v3: at the rot15 cut (N = 10 long chance
+  lines), lines < 20 um are chance-dominated: o2wm2 null 168 vs real
+  108 per window, o2 28 vs 37; rot5 likewise. The short-prong gain of
+  v2 is not chance-controlled. Even / odd halves agree (o2wm2 N = 10:
+  .169 / .222 by dataset half, bootstrap .184-.206). The cap and the
+  square root lower the long-line rec_clean (.166 / .185 vs .195).
+- v4: a second cut so that the null also keeps at most N short lines
+  per window; sf and B' drop their short lines. Output
+  results/oriented_lines_v4.
+
+## 2026-12-13 21:15 JST — v4 result: weights do not help once short lines are controlled
+
+- results/oriented_lines_v4 (rot15, N = 10 long + 10 short chance
+  lines per window, rec_clean): o2 .146, o2wsm2 .146, o2wcm2 .138,
+  o2wm2 .133, sf .037, B' .009. Per particle (o2): LLHe6 .01, alpha
+  .16, deuteron .61, hyperHe5 .07, proton .24, triton .32, pi- .03.
+- Short heavy prongs are not separable from chance as stand-alone
+  lines (look-elsewhere); they need a vertex-conditioned search later.
+- Proposed: o2 (unweighted, min 4 points) as the line finder; next
+  real views (rich export of VX/VY 21-23, rot15 cut calibrated on the
+  real views, segment_repro reproduction vs null and control, epsilon
+  from the twoview A / B sides). Asked Fable.

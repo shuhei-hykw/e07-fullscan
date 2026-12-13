@@ -11,12 +11,13 @@ it, and with "shuf" the orientations are then permuted over the
 points (lines inside one tile do not survive that).
 
 Score cuts are set per null so that it keeps at most N lines >=
-MIN_LEN_UM per window (N in CHANCE_PER_WINDOW); at each cut the
+MIN_LEN_UM per window, and separately at most N shorter lines (N in
+CHANCE_PER_WINDOW); at each pair of cuts the
 per-track metrics of twoview_recall.score_tracks (x, y angle only) are
 written. The plain sf lines and the B' polylines of
 results/twoview_recall_lines at their rotate-null cuts (SF_CUTS on the
 score, BASE_CUTS on the length; results/line_null_rot) are added for
-comparison under the null name "rot15".
+comparison under the null name "rot15" (their short lines dropped).
 
   python scripts/oriented_lines.py DATASET_DIR [...] --events-per-set 10
 """
@@ -50,13 +51,17 @@ TILE_UM = 15.0
 MIN_LEN_UM = 20.0
 ANG_TOL_DEG = 15.0
 SHORT_MIN_POINTS = 2
+WEIGHT_CAP = 3.0          # x median weight
+SQRT = 0.5
+_W2 = dict(ang_tol_deg=ANG_TOL_DEG, weighted=True,
+           min_points=SHORT_MIN_POINTS)
 VARIANTS = {
   "o2": Config(ang_tol_deg=ANG_TOL_DEG),
-  "o2w": Config(ang_tol_deg=ANG_TOL_DEG, weighted=True),
-  "o2m2": Config(ang_tol_deg=ANG_TOL_DEG, min_points=SHORT_MIN_POINTS),
-  "o2wm2": Config(ang_tol_deg=ANG_TOL_DEG, weighted=True,
-                  min_points=SHORT_MIN_POINTS),
+  "o2wm2": Config(**_W2),
+  "o2wcm2": Config(**_W2, weight_cap=WEIGHT_CAP),
+  "o2wsm2": Config(**_W2, weight_pow=SQRT),
 }
+N_BOOT = 1000
 # name: (tile side um, permute orientations)
 NULLS = {"rot15": (15.0, False), "rot5": (5.0, False),
          "rot15shuf": (15.0, True)}
@@ -154,6 +159,33 @@ def score(truth, polys, c):
                          c + tv.SCORE_PX)
 
 
+def passes(sig, length, cut):
+  """Lines over the long or the short cut, by their length."""
+  return np.where(length >= MIN_LEN_UM, sig >= cut[0], sig >= cut[1])
+
+
+def halves(d):
+  """rec_clean on the even and odd events (choose on one, check on the
+  other) and an event-bootstrap 68 % interval on all."""
+  d = d.copy()
+  d["half"] = d.event.str[-1].astype(int) % 2
+  key = ["null", "method", "chance"]
+  ev = d.groupby(key + ["dataset", "event"]).rec_clean.agg(["sum", "size"])
+  rng = np.random.default_rng(SEED)
+  rows = []
+  for k, g in ev.groupby(level=[0, 1, 2]):
+    s, m = g["sum"].to_numpy(), g["size"].to_numpy()
+    b = rng.integers(0, len(s), (N_BOOT, len(s)))
+    r = s[b].sum(axis=1) / m[b].sum(axis=1)
+    rows.append(dict(zip(key, k), lo=np.quantile(r, 0.16),
+                     hi=np.quantile(r, 0.84)))
+  out = d.groupby(key + ["half"]).rec_clean.mean().unstack("half")
+  out.columns = ["even", "odd"]
+  out = out.join(pd.DataFrame(rows).set_index(key))
+  return "rec_clean by event half, bootstrap 68 %\n" + \
+    out.round(3).to_string()
+
+
 def main() -> int:
   ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
   ap.add_argument("datasets", type=Path, nargs="+")
@@ -169,42 +201,63 @@ def main() -> int:
   with ProcessPoolExecutor(PROCS) as pool:
     out = list(pool.map(run_event, jobs))
   n_win = len(out)
-  cuts = {("sf", "rot15", n): k for n, k in SF_CUTS.items()}
-  cuts.update({("base", "rot15", n): k for n, k in BASE_CUTS.items()})
+  cuts = {("sf", "rot15", n): (k, np.inf) for n, k in SF_CUTS.items()}
+  cuts.update({("base", "rot15", n): (k, np.inf)
+               for n, k in BASE_CUTS.items()})
   for name in VARIANTS:
     for null in NULLS:
-      sc = []
+      sc = ([], [])
       for _, _, c, um, res in out:
         polys, sig = res[name, null]
         ok, length = in_score(polys, c, um)
-        sc += list(sig[ok & (length >= MIN_LEN_UM)])
-      sc = np.sort(sc)[::-1]
+        sc[0].extend(sig[ok & (length >= MIN_LEN_UM)])
+        sc[1].extend(sig[ok & (length < MIN_LEN_UM)])
+      sc = [np.sort(v)[::-1] for v in sc]
       for n in CHANCE_PER_WINDOW:
         k = n * n_win
-        cuts[name, null, n] = sc[k] if k < len(sc) else -np.inf
+        cuts[name, null, n] = tuple(v[k] if k < len(v) else -np.inf
+                                    for v in sc)
+  cnt = []
+  for (name, null, n), cut in cuts.items():
+    kinds = ("real",) if name in ("sf", "base") else ("real", null)
+    for kind in kinds:
+      for _, _, c, um, res in out:
+        polys, sig = res[name, kind]
+        ok, length = in_score(polys, c, um)
+        ok &= passes(sig, length, cut)
+        cnt.append(dict(method=name, null=null, chance=n,
+                        kind="real" if kind == "real" else "null",
+                        short=int((ok & (length < MIN_LEN_UM)).sum()),
+                        long=int((ok & (length >= MIN_LEN_UM)).sum())))
+  cnt = pd.DataFrame(cnt).groupby(["null", "method", "chance", "kind"])[
+    ["short", "long"]].mean().unstack("kind").round(1)
   rows = []
   for ds, ev, c, um, res in out:
     truth = json.loads((ev / "truth.json").read_text())
     for (name, null, n), cut in cuts.items():
       polys, sig = res[name, "real"]
-      sel = [q for q, k in zip(polys, sig) if k >= cut]
+      _, length = in_score(polys, c, um)
+      sel = [q for q, k in zip(polys, passes(sig, length, cut)) if k]
       ok, length = in_score(sel, c, um)
       for r in score(truth, sel, c):
         r.update(dataset=ds, event=ev.name, method=name, null=null,
-                 chance=n, cut=cut,
+                 chance=n, cut=cut[0], cut_short=cut[1],
                  lines=int((ok & (length >= MIN_LEN_UM)).sum()))
         rows.append(r)
   d = pd.DataFrame(rows)
   d.to_csv(args.out / "tracks.csv", index=False)
   g = d.groupby(["null", "method", "chance"])
   text = f"{n_win} events; rec_clean, x, y angle; cut per chance level\n"
-  text += g.agg(cut=("cut", "first"), rec=("rec", "mean"),
+  text += g.agg(cut=("cut", "first"), cut_s=("cut_short", "first"),
+                rec=("rec", "mean"),
                 clean=("rec_clean", "mean"),
                 ctl=("rec_ctl", "mean"),
                 lines=("lines", "mean")).round(3).to_string() + "\n\n"
   text += d.pivot_table(index=["null", "method", "chance"],
                         columns="name",
                         values="rec_clean").round(2).to_string() + "\n"
+  text += "\nlines per window at the cut (short < MIN_LEN_UM)\n"
+  text += cnt.to_string() + "\n\n" + halves(d) + "\n"
   print(text, end="")
   (args.out / "summary.txt").write_text(text)
   return 0

@@ -36,6 +36,9 @@ Weights (optional): with WEIGHTED a sixth column is a per-hit weight
 line count n is then replaced by W / w_mean, the summed weight over
 the mean weight of all points, in the Poisson tail (continuous form,
 the regularised lower incomplete gamma). Calibrate the cut on a null.
+WEIGHT_POW < 1 compresses the weights (0.5: square root) and
+WEIGHT_CAP > 0 clips them at that multiple of their median, so that
+one big blob does not count as many grains.
 
 Output, like B' stage 1: one fitted segment (2 x 3, px / slice) per
 line, split at the worst point while the RMS tube-normalised residual
@@ -84,6 +87,8 @@ class Config:
   split_min_um: float = 40.0
   ang_tol_deg: float = 0.0  # 0: ignore orientation columns
   weighted: bool = False    # score by the summed column-6 weight
+  weight_pow: float = 1.0
+  weight_cap: float = 0.0   # x median weight; 0: no cap
 
 
 def collapse(x):
@@ -137,7 +142,9 @@ class Finder:
       self.ang = 0.5 * np.arctan2(p[:, 4], p[:, 3]) % np.pi
     self.wt = None
     if cfg.weighted and p.shape[1] >= 6:
-      wt = p[:, 5] * run
+      wt = (p[:, 5] * run) ** cfg.weight_pow
+      if cfg.weight_cap > 0:
+        wt = np.minimum(wt, cfg.weight_cap * np.median(wt))
       self.wt = wt / max(wt.mean(), 1e-9)
     p = p[:, :3]
     self.p = p * self.um
