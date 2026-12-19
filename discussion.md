@@ -3946,3 +3946,6 @@ denoising)
 - Noted for the next export version: drop hits within 100 px of the
   image border; check the preprocessing edge handling; hit density is
   lower at the top than the bottom of each view (illumination or tilt).
+- Correction to the entry above (shell quoting dropped two names): the
+  owned file is `scripts/merge_views.py` and the output is
+  `results/fullscan_oriented/catalogue.parquet`.
