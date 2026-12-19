@@ -292,7 +292,7 @@ pytest -m slow tests/test_graphdet.py         # 両方
 
 ---
 
-## 向きつきの線探し o2（③の新しい本線、全視野の本走中）
+## 向きつきの線探し o2（③の新しい本線、全視野の本走 完了）
 
 - 入口: `scripts/fullscan_oriented.py run`（続けて `cut`）。
 - 入力: 全 2,025 視野。
@@ -307,6 +307,11 @@ pytest -m slow tests/test_graphdet.py         # 両方
   - `views.csv`: 視野ごとの品質の確認用。
 - 運用: 自分の視野の端から 300 px 以上で検出した線を採る。hit の裏づけの閾値は、人の判定の後に決める。
 - 試走（20 視野）: 1 視野 約 190 s（20 並列で、export 約 150 s、実の線 24 s、帰無 17 s）。RAM は合計 28 GB、GPU は 9.3 GB。
+- 本走（2026-12-14）: 2,025 視野、約 6 時間、80 GB。1 視野あたり export 150 s、実の線 27 s、帰無 25 s。
+- `support`（続けて実行）: 長い線ごとに、線の中点が最も内側に来る隣の視野で、所属 hit の再現（xy 4 px、深さ 4.5 µm、
+  向き 15°、深さのずれ dz0 は組ごとの最頻値）を数える。対照は 40 µm ずらし。出力 `support.parquet`、`support.txt`。
+- 人の判定用の標本: `scripts/label_lines.py sample`（層別、おとり、再掲）→ `render` → `results/label_lines/`。
+  鍵 `key.csv` は判定が終わるまで見ない。
 
 ## 手法をまたぐ部品
 

@@ -3884,3 +3884,30 @@ denoising)
   - Prediction: the central interior P_track is near .8–.9. It is confirmed if the interval overlaps .75–.95.
     - Lower would mean reproducing fakes, such as blob joins.
     - Higher would mean epsilon was overestimated.
+
+## 2026-12-19 21:15 JST — o2 full run: support done, label crops ready, view-residual map planned
+
+- `fullscan_oriented.py support` finished: 4,422,141 long lines, 4,279,511
+  with support; dz0 median -0.5 um. Interior (both views >= 300 px from
+  the border) 1,857,675 lines: orepro median .615, control .036, share
+  < .5 .283 (pilot .30). Others 2,564,466: median .472, share < .5 .510.
+- `label_lines.py sample` + `render`: 252 crops (232 distinct + 20
+  repeats) in `results/label_lines/crops/`, 5 practice crops, guide
+  `results/label_lines/INSTRUCTIONS_ja.md`. Strata: int 120, edge 40,
+  sub 20, decoy 40, shift 12. The sample, orepro v1 and the cuts are
+  frozen; any corrected support (v2) is added as a separate column.
+- The user asked whether FEDRA (OPERA) helps. Fable's ranking: (b) view
+  alignment residuals / correction, (c) merging duplicate lines across
+  overlapping views, (a) chi2 matching instead of the box, (d) EdbVertex
+  as a design reference, (e) OPERA fake-rate estimates (later). Edge
+  lines are as frequent as the area share (.49-.56 vs .50) but their
+  support halves, which points to geometry (lens distortion, field
+  curvature) as much as to image degradation.
+- Next (owned files: new `scripts/view_residual_map.py`, output
+  `results/view_residual_map/`): for a random sample of neighbour pairs
+  (right and up), match elongated hits of view A to view B with a loose
+  box, and map the median residual (dx, dy, dz - dz0), match rate and a
+  40 um shifted control on an 8 x 8 grid of image position. Flat
+  residuals with a falling rate = degradation; growing residuals =
+  geometry, correctable. Also check where the 142k lines without support
+  sit. Reads `results/fullscan_oriented/views/` only.

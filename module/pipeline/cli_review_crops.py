@@ -263,7 +263,7 @@ function showSlice(i) {
   if (!slices.length) return;
   sliceIdx = (i + slices.length) % slices.length;
   let p = slices[sliceIdx];
-  if (overlay) p = p.replace(/\/([^\/]+)$/, '/ov/$1');
+  if (overlay) p = p.replace(/\\/([^\\/]+)$/, '/ov/$1');
   document.getElementById('slice-img').src =
     '/crop/' + encodeURIComponent(p).replace(/%2F/g, '/');
   document.getElementById('slice-ov').textContent = overlay ? ' [O]' : '';
