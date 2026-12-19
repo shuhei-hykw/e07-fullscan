@@ -3949,3 +3949,34 @@ denoising)
 - Correction to the entry above (shell quoting dropped two names): the
   owned file is `scripts/merge_views.py` and the output is
   `results/fullscan_oriented/catalogue.parquet`.
+
+## 2026-12-19 21:30 JST — duplicate merge done (merge_views.py); next: vertex-conditioned short prongs
+
+- merge_views.py (2.4 min): 6,629,021 lines; dropped as covered by a
+  more central line 2,545,616; kept 4,083,405; midpoint < 100 px from
+  the border 676,130 left out; catalogue 3,407,275 (N100).
+- Primary catalogue (agreed with Fable): in_tile = the midpoint lies in
+  the tile of its own view (one view per place, >= ~530 px from the
+  border). N10: 1,049,552 segments (long 923,463), 518 per view.
+  Union and border_only (.222 at N10) are secondary; which to use is
+  decided after the labels.
+- Checks: in_tile lines linked (share >= .2) to another kept in_tile
+  line 3.0 %; in-tile lines lost to a line outside its tile 2.0 %.
+  Null lines in the same tiles at N10: chance share long .058, short
+  .570 (short lines at N10 are mostly chance).
+- Plate cells seen at >= 300 px by some view: 97.4 %.
+- Transitive clustering was tried first and chained a long line in one
+  view with its pieces in the next; kept as the starting point for the
+  later linking of fragments across view borders.
+- Reporting rules for counts: segments, not tracks; biased to flat,
+  dense, >= 20 um lines (synthetic clean coverage ~.15; orientation
+  systematic tangent/radial .78 at >= 512 px); purity provisional until
+  the labels; quote N10 with N30 and N100; per unit area, rim and
+  classifier-training views stated.
+- Next (Fable): vertex-conditioned short-prong search, measured first as
+  an upper bound on v26 truth vertices vs non-truth candidates (B'
+  darkness top and o2 two-line convergences), with the star-search
+  lessons (same centre maximisation on both sides, null from non-truth
+  candidates, chance calibrated by orientation shuffle / tile rotation,
+  event split, T1/T2/T3 strata, event-level metric at operating K, no
+  darkness weights). A plan entry comes before any run.

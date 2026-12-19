@@ -471,6 +471,18 @@ maps, on an 8 x 8 grid of image position, the match rate, a 40 um
 shifted control and the median residual (dx, dy after the per-pair
 offset, dz after dz0), to tell border degradation from geometry
 (`results/view_residual_map/`).
+`view_residual_map.py --single` adds single-view statistics per image
+cell (hit density, elongated share, orientation of elongated hits and
+long lines relative to the radial direction) and the neighbour support
+by own border distance and orientation. `merge_views.py` removes lines
+found twice in overlapping views: a line is dropped when at least half
+of its samples inside the other view lie within 2.5 um, 6 um in depth
+(after the pair offset) and 10 degrees of a line whose midpoint is more
+central; lines with the midpoint under 100 px from their border are
+left out; `in_tile` marks the one-view-per-place catalogue and
+`border_only` the lines a central view did not reproduce
+(`catalogue.parquet`, `dups.parquet`, `coverage.npz`). It removes
+duplicates only: rows are segments, not tracks.
 
 ```bash
 D=../e07-g4-hypernuclei/data/images
@@ -488,7 +500,8 @@ python scripts/long_tube_snr.py $D/twoview_v26_nagara30_A \
 python scripts/real_oriented_repro.py extract   # then lines, score
 python scripts/fullscan_oriented.py run        # then cut, support
 python scripts/label_lines.py sample           # then render; review
-python scripts/view_residual_map.py
+python scripts/view_residual_map.py           # and --single
+python scripts/merge_views.py
 python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --events-per-set 1000 --variants o2 \
   --fixed-cuts results/real_oriented/cuts.json --save-lines \

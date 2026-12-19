@@ -310,6 +310,10 @@ pytest -m slow tests/test_graphdet.py         # 両方
 - 本走（2026-12-14）: 2,025 視野、約 6 時間、80 GB。1 視野あたり export 150 s、実の線 27 s、帰無 25 s。
 - `support`（続けて実行）: 長い線ごとに、線の中点が最も内側に来る隣の視野で、所属 hit の再現（xy 4 px、深さ 4.5 µm、
   向き 15°、深さのずれ dz0 は組ごとの最頻値）を数える。対照は 40 µm ずらし。出力 `support.parquet`、`support.txt`。
+- 重複のまとめ: `scripts/merge_views.py`（2.4 分）。線上 2 µm ごとの点の半分以上が、より中央寄りの線（xy 2.5 µm、深さ 6 µm、
+  10°）に覆われた線を落とす。中点が端から 100 px 未満の線は目録から外す。`in_tile`（中点が自分の視野のタイル）が 1 か所 1 視野の
+  主の目録、`border_only` は中央の視野で再現しなかった線。出力 `catalogue.parquet`、`dups.parquet`、`coverage.npz`。
+  線分の数で、視野の境目で切れた断片はつないでいない。
 - 人の判定用の標本: `scripts/label_lines.py sample`（層別、おとり、再掲）→ `render` → `results/label_lines/`。
   鍵 `key.csv` は判定が終わるまで見ない。
 
