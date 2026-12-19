@@ -3911,3 +3911,38 @@ denoising)
   residuals with a falling rate = degradation; growing residuals =
   geometry, correctable. Also check where the 142k lines without support
   sit. Reads `results/fullscan_oriented/views/` only.
+
+## 2026-12-19 21:19 JST — border findings; secondary label analyses declared before any answer
+
+- view_residual_map: geometry is not the cause (systematic xy <= 1.5 px,
+  dz <= .5 um). Single-view statistics: hit density falls to 1/4 at the
+  corners; elongated hits align radially toward the border (aberration);
+  lines parallel to the border within 100 px are almost never reproduced
+  (orepro median .12, share < .5 .91) = artefacts. Long lines >= 512 px
+  from the border: tangent/radial density .78 (centre cell .96); this is
+  the orientation systematic of the efficiency, quoted next to any
+  synthetic-efficiency claim (synthetic data have no aberration).
+- Declared now, before any label is seen (the primary analysis of
+  2026-12-14 is unchanged, including the prediction interior P_track
+  .8-.9; strata are not redrawn):
+  - Exploratory: interior P_track radial (within 45 deg of radial) vs
+    tangent. About 30-40 lines per side; a difference under about .25
+    is not resolvable and no difference is not read as equality.
+  - Edge strata split post hoc by the recorded distance (< 100 px vs
+    100-300 px) and orientation (radial / tangent).
+  - Prediction: edge lines < 100 px, parallel to the border and with
+    low support are mostly not_track.
+  - Radial lines in rings 1-2 carry up to about 20 % excess; whether
+    fakes or better-detected tracks is open until the labels.
+- Next, duplicate merging (c), owned files: new ,
+  output : representative =
+  the most central detection; lines < 100 px from their own border are
+  left out of the catalogue (files kept); lines seen only by a border
+  view while a central view of the same place has none are flagged, not
+  dropped; a coverage map of central detection is the denominator at the
+  plate rim. Duplicate removal only: fragments of a long track across
+  view borders are linked later, so the count is of segments, not
+  tracks.
+- Noted for the next export version: drop hits within 100 px of the
+  image border; check the preprocessing edge handling; hit density is
+  lower at the top than the bottom of each view (illumination or tilt).
