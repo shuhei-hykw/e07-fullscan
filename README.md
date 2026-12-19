@@ -465,6 +465,12 @@ the labeller) and `label_lines.py render` the crops: a minimum
 projection plain and with two rails beside the line, and every slice,
 plain and in `ov/` with the rails (the review page's O key toggles
 them).
+`view_residual_map.py` matches elongated hits of 400 random
+neighbour-view pairs with a loose box (6 px, 7.5 um, 15 degrees) and
+maps, on an 8 x 8 grid of image position, the match rate, a 40 um
+shifted control and the median residual (dx, dy after the per-pair
+offset, dz after dz0), to tell border degradation from geometry
+(`results/view_residual_map/`).
 
 ```bash
 D=../e07-g4-hypernuclei/data/images
@@ -482,6 +488,7 @@ python scripts/long_tube_snr.py $D/twoview_v26_nagara30_A \
 python scripts/real_oriented_repro.py extract   # then lines, score
 python scripts/fullscan_oriented.py run        # then cut, support
 python scripts/label_lines.py sample           # then render; review
+python scripts/view_residual_map.py
 python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --events-per-set 1000 --variants o2 \
   --fixed-cuts results/real_oriented/cuts.json --save-lines \
