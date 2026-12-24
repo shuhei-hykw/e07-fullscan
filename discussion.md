@@ -4352,3 +4352,24 @@ negative is decisive (synthetic images favour the signal).
   oriented prongs at candidates, prongs at line ends, line pairs, their
   ranking, image rays. Not tried: learning on images, a finer input
   scale.
+
+## 2026-12-24 15:03 JST — plan: human labels of the star catalogue v2 (fixed before any answer)
+
+- `scripts/label_stars.py` -> `results/label_stars/` (key.csv is not shown
+  to anyone). 95 distinct + 10 repeats: v2 with an A / B' candidate, 5
+  directions 25; the same, >= 6 directions 20; v2 without a candidate 20;
+  next tier (ends + short 20, 3 / 8 um, >= 4 directions, not in v2) 15;
+  A candidates not in v2 10; random places 5. 4 practice crops apart.
+  Places within 15 um of an old label or of a tile of the Claude preview
+  are left out of every pool.
+- Labels good / unclear / bad: is there a star (3 or more tracks from one
+  point) in the ring (15 um) at the depth shown.
+- Main number: purity of v2 weighted to its pool; lower = good / all,
+  upper = (good + unclear) / all; Jeffreys per stratum, combined by
+  sampling. Prediction .6-.8. If the lower estimate is >= .5, v2 becomes
+  the first-tier list. Next tier: exploratory only. v2 against A
+  candidates outside v2: effect of the v2 condition. Random places
+  > .1 good, or repeats agreeing < .8: widen / flag. This gives no
+  efficiency.
+- No key, stratum or repeat is shown before the answers. The line labels
+  (252) stay as planned; the order is the user's choice.
