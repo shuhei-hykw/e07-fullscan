@@ -4027,3 +4027,25 @@ denoising)
   directions (second arm of a negative 13.6 of 21 um).
 - The tube scan is a diagnostic after the decision; the statistic is not
   re-tuned on these events. Next step under discussion with Fable.
+
+## 2026-12-24 14:24 JST — plan: line-seeded prongs, factor 1 (coverage of truth vertices by o2 lines)
+
+- Fable agrees with the stop and with seeding on long lines. Target
+  population: events where an o2 line passes or ends at the vertex.
+  Final recall = coverage x prong detection, measured separately.
+- Factor 1, new `scripts/line_coverage.py` -> `results/line_coverage/`,
+  110 v26 events, saved o2 lines (N = 30 cut of the full run). A vertex
+  is covered if a line passes within 3 um (x, y, perpendicular) and 8 um
+  in depth, the foot on the line or up to 10 um beyond an end; "ends" =
+  foot within 10 um of an end, else "through". Control: vertices moved
+  40 um in 8 directions.
+- Rule fixed now, raw event coverage (any T1/T2 vertex): >= .40 go on;
+  .20-.40 only if factor 2 is strong; < .20 stop. Vertex level (T1+T2)
+  quoted, guide .30 / .15. Invalid if the control exceeds 1/3 of the
+  coverage (radius too loose).
+- Factor 2, only if factor 1 passes: prongs >= 20 deg off the line,
+  centre along the line +-10 um and +-2 slices, wide tube (2 um, 8 um,
+  30 deg) as primary, thin tube secondary (chosen after seeing the
+  positive control on all events); negatives = ends of real in_tile o2
+  lines. Go on: >= .30 at the 1e-2 tail and >= .15 at 2e-3; stop: < .10
+  at 1e-2. The B side is a secondary, not independent, check.
