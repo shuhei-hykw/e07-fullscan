@@ -4226,3 +4226,17 @@ denoising)
   only previewed.
 - Blind look at 4-arm points (marks saved before the key was read,
   Claude's marks): 12 of 40 clear stars, 5 maybe; decoys 0 of 10.
+
+## 2026-12-24 14:47 JST — plan: why lines miss the known stars; purity from old labels
+
+- New `scripts/star_causes.py` -> `results/line_stars/causes.txt`. In_tile
+  lines (N = 30) aimed at a known star (within 5 um in x, y, 15 um in
+  depth, prolonged up to 50 um): ends there (nearest end within 10 um),
+  stops short (10-50 um before), passes through. Control: stars moved 40
+  um. Per star, how many reach 3 directions >= 20 deg apart when short
+  and through lines are added.
+- Old eye labels (404 crops of method A: 70 good, 84 unclear, 250 bad)
+  within 10 um in x, y of a catalogue point (these crops have no depth):
+  share of good among the judged ones, by number of arms.
+- If a new counting rule follows, it is tuned on the even known stars
+  and quoted on the odd ones.
