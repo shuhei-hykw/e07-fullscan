@@ -4333,3 +4333,22 @@ negative is decisive (synthetic images favour the signal).
 - Purity comes from new human labels. v26-type vertices are closed: "with
   the present inputs and the methods tried, not reducible to a checkable
   number".
+
+## 2026-12-24 15:01 JST — star catalogue v2: 2,731 points, blind preview 29 of 40 stars
+
+- Chosen by the fixed rule (star_rules, 42 combinations): lines that end
+  at the point or stop up to 30 um short, tolerance 5 / 15 um, >= 5
+  directions. 2,731 points, chance share .21, known stars .29 (control
+  .002; tuning value; v1 >= 4 arms .06 in a smaller box).
+- Old labels within 15 um: 24 of 70 good, 2 of 84 unclear, 2 of 250 bad.
+  The good ones are tuning data and all crops were picked by method A.
+- Blind preview, Claude's marks saved before the key was read: 29 stars,
+  9 maybe, 2 no of 40; decoys 0 of 10. Not a human judgement.
+- 391 points (.14; control .67) have no A / B' candidate. In the preview
+  only 2 such points were drawn (1 maybe, 1 no), so nothing is known yet
+  about the new ones. v2 is mainly a short, clean selection from the
+  existing candidates.
+- v26-type vertices closed; do not repeat: star search over the field,
+  oriented prongs at candidates, prongs at line ends, line pairs, their
+  ranking, image rays. Not tried: learning on images, a finer input
+  scale.

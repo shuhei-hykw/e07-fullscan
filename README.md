@@ -524,6 +524,12 @@ this one). `star_feature.py` tests the line directions as an addition to
 the A score on an even / odd split. `image_prongs.py` looks for dark rays
 in the image at line ends (v26-type vertices; result: STOP).
 
+`star_rules.py` compares ways of counting line directions at a point
+(real against chance counts on the whole plate), and `star_v2.py` writes
+the catalogue of the chosen one, `results/star_rules/stars.parquet`
+(replaces `line_stars`). `star_v2.py --blind` draws points mixed with
+decoys.
+
 ```bash
 D=../e07-g4-hypernuclei/data/images
 python scripts/line_null.py $D/twoview_v26_nagara30_A \
@@ -554,6 +560,8 @@ python scripts/star_sheets.py
 python scripts/star_check.py                  # and --blind
 python scripts/star_causes.py                 # and --recentre
 python scripts/star_feature.py
+python scripts/star_rules.py
+python scripts/star_v2.py                     # and --blind
 python scripts/image_prongs.py                # and --control; 3 min, GPU
 python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --events-per-set 1000 --variants o2 \
