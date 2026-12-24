@@ -4170,3 +4170,20 @@ denoising)
   are flagged as through-going; two through pairs only = crossing.
 - Then crops of about 30 stars and 10 pairs at 20-40 deg, looked at by
   Claude to get a first idea only; not a reference judgement.
+
+## 2026-12-24 14:37 JST — V ranking stopped; points with 5+ arms are mostly real stars
+
+- line_pair_rank.py (one evaluation). Within 40-140 deg the end distance
+  still tells chance apart (excess/chance .96 at 0-4 um, .52 at 6-10) ->
+  order by the distance sum. 49.2 points per view; 22 of the 26 events
+  pass the angle cut. K = 8: 5 of 26 (random 4.2) -> STOP. K = 2: 1
+  (1.1); K = 32: 16 (16.9). Line pairs cannot rank v26 type events.
+- line_stars.py: 660 -> 573 lines per view after removing second
+  detections. V points with >= 3 / 4 / 5 / 6 arms on the plate: 16,401 /
+  1,277 / 154 / 23, chance 3,872 / 233 / 13 / 1; merged stars 15,203 /
+  1,178 / 137 / 22.
+- star_sheets.py, looked at by Claude (one look at minimum projections,
+  not blind, not a reference judgement): >= 6 arms: 17 of 22 clear
+  stars, 3 likely (6, 8, 17), 2 not (7, 9). 5 arms: 5 of 8 clear stars.
+  Pairs at 20-40 deg: none of 10 a star, about 5 on a single track, the
+  rest unclear. Random places: none of 10 centred on a star.

@@ -505,6 +505,12 @@ the chance count with one line of each pair moved 40 um
 `line_pair_excess.py` compares these real V points with the chance ones
 by angle, length and end distance, and counts further lines ending at
 the same point (`results/line_pair_excess/`).
+`line_pair_rank.py` orders the V points with one fixed formula and
+evaluates it once on the v26 events. `line_stars.py` removes second
+detections of a track within a view and lists the points where three or
+more lines end, 20 degrees or more apart (`results/line_stars/
+stars.parquet`; positions in view pixels x 0.507 um, slice x 4 um), and
+`star_sheets.py` draws contact sheets of them.
 
 ```bash
 D=../e07-g4-hypernuclei/data/images
@@ -530,6 +536,9 @@ python scripts/line_coverage.py
 python scripts/line_prongs.py                # and --control
 python scripts/line_pairs.py
 python scripts/line_pair_excess.py
+python scripts/line_pair_rank.py
+python scripts/line_stars.py
+python scripts/star_sheets.py
 python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --events-per-set 1000 --variants o2 \
   --fixed-cuts results/real_oriented/cuts.json --save-lines \

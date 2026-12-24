@@ -71,14 +71,14 @@ def pairs(a, b, shift=None):
   x, y = a[i] + s[:, None] * u[i], aj + t[:, None] * u[j]
   gap = np.linalg.norm(x[:, :2] - y[:, :2], axis=1)
   k = (gap <= XY_UM) & (np.abs(x[:, 2] - y[:, 2]) <= Z_UM)
-  i, j, s, t, x, y = (v[k] for v in (i, j, s, t, x, y))
+  i, j, s, t, x, y, gap = (v[k] for v in (i, j, s, t, x, y, gap))
 
   def ends(v, length):
     return np.minimum(np.abs(v), np.abs(length - v)) <= END_UM
 
   ei, ej = ends(s, n[i]), ends(t, n[j])
   ini, inj = (s > 0) & (s < n[i]) & ~ei, (t > 0) & (t < n[j]) & ~ej
-  return dict(i=i, j=j, s=s, t=t, mid=(x + y) / 2,
+  return dict(i=i, j=j, s=s, t=t, mid=(x + y) / 2, gap_xy=gap,
               size=np.linalg.norm(x - y, axis=1), V=ei & ej,
               T=(ei & inj) | (ej & ini))
 
@@ -119,14 +119,17 @@ def real_view(job):
                 (view, k, *p) for k in SHAPES for p in r[k]]
 
 
-def real_jobs():
-  """(view, line starts, line ends, seed) of the in_tile catalogue, um."""
+def real_jobs(score=False):
+  """(view, line starts, line ends[, scores], seed) of the in_tile
+  catalogue, um."""
   cat = pd.read_parquet(lp.RUN / "catalogue.parquet", columns=[
-    "view", "x0", "y0", "s0", "x1", "y1", "s1", "chance", "in_tile"])
+    "view", "x0", "y0", "s0", "x1", "y1", "s1", "chance", "in_tile",
+    "score"])
   cat = cat[cat.in_tile & (cat.chance <= int(lc.CUT_N))]
   um = np.array(ol.VARIANTS["o2"].um)
   return [(v, g[["x0", "y0", "s0"]].to_numpy() * um,
-           g[["x1", "y1", "s1"]].to_numpy() * um, SEED + i)
+           g[["x1", "y1", "s1"]].to_numpy() * um,
+           *([g.score.to_numpy()] if score else []), SEED + i)
           for i, (v, g) in enumerate(cat.groupby("view"))]
 
 
