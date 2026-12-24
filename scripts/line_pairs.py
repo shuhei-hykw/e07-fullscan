@@ -54,9 +54,10 @@ SEED = 20261224
 PROCS = 20
 
 
-def convergences(a, b, shift=None):
-  """{shape: merged points (um)} of lines a-b; shift moves the second
-  line of every pair."""
+def pairs(a, b, shift=None):
+  """Converging pairs of lines a-b as a dict of arrays: lines i < j,
+  positions s, t (um) of the closest points along them, their midpoint,
+  distance, and the masks V and T; shift moves line j of every pair."""
   n = np.linalg.norm(b - a, axis=1)
   u = lp.unit(a, b)
   i, j = np.triu_indices(len(a), 1)
@@ -69,28 +70,36 @@ def convergences(a, b, shift=None):
   s, t = (d * q - p) / den, (q - d * p) / den
   x, y = a[i] + s[:, None] * u[i], aj + t[:, None] * u[j]
   gap = np.linalg.norm(x[:, :2] - y[:, :2], axis=1)
-  ok = (gap <= XY_UM) & (np.abs(x[:, 2] - y[:, 2]) <= Z_UM)
+  k = (gap <= XY_UM) & (np.abs(x[:, 2] - y[:, 2]) <= Z_UM)
+  i, j, s, t, x, y = (v[k] for v in (i, j, s, t, x, y))
 
   def ends(v, length):
     return np.minimum(np.abs(v), np.abs(length - v)) <= END_UM
 
   ei, ej = ends(s, n[i]), ends(t, n[j])
   ini, inj = (s > 0) & (s < n[i]) & ~ei, (t > 0) & (t < n[j]) & ~ej
-  mid, size = (x + y) / 2, np.linalg.norm(x - y, axis=1)
-  return {"V": merge(mid[ok & ei & ej], size[ok & ei & ej]),
-          "T": merge(*(v[ok & ((ei & inj) | (ej & ini))]
-                       for v in (mid, size)))}
+  return dict(i=i, j=j, s=s, t=t, mid=(x + y) / 2,
+              size=np.linalg.norm(x - y, axis=1), V=ei & ej,
+              T=(ei & inj) | (ej & ini))
+
+
+def convergences(a, b, shift=None):
+  """{shape: merged points (um)} of lines a-b."""
+  c = pairs(a, b, shift)
+  return {k: c["mid"][c[k]][merge(c["mid"][c[k]], c["size"][c[k]])]
+          for k in SHAPES}
 
 
 def merge(m, key):
+  """Rows kept after merging points within MERGE_UM, smallest key first."""
   if not len(m):
-    return m.reshape(0, 3)
+    return np.zeros(0, int)
   tree, dead, keep = cKDTree(m), np.zeros(len(m), bool), []
   for k in np.argsort(key):
     if not dead[k]:
       keep.append(k)
       dead[tree.query_ball_point(m[k], MERGE_UM)] = True
-  return m[keep]
+  return np.array(keep, int)
 
 
 def near(q, pts, dz):
@@ -108,6 +117,17 @@ def real_view(job):
   return dict(view=view, n_lines=len(a), **{k: len(r[k]) for k in SHAPES},
               **{f"{k}_chance": len(c[k]) for k in SHAPES}), [
                 (view, k, *p) for k in SHAPES for p in r[k]]
+
+
+def real_jobs():
+  """(view, line starts, line ends, seed) of the in_tile catalogue, um."""
+  cat = pd.read_parquet(lp.RUN / "catalogue.parquet", columns=[
+    "view", "x0", "y0", "s0", "x1", "y1", "s1", "chance", "in_tile"])
+  cat = cat[cat.in_tile & (cat.chance <= int(lc.CUT_N))]
+  um = np.array(ol.VARIANTS["o2"].um)
+  return [(v, g[["x0", "y0", "s0"]].to_numpy() * um,
+           g[["x1", "y1", "s1"]].to_numpy() * um, SEED + i)
+          for i, (v, g) in enumerate(cat.groupby("view"))]
 
 
 def truth_rows():
@@ -160,15 +180,8 @@ def main() -> int:
   OUT.mkdir(parents=True, exist_ok=True)
   t = truth_rows()
   t.to_csv(OUT / "vertices.csv", index=False)
-  cat = pd.read_parquet(lp.RUN / "catalogue.parquet", columns=[
-    "view", "x0", "y0", "s0", "x1", "y1", "s1", "chance", "in_tile"])
-  cat = cat[cat.in_tile & (cat.chance <= int(lc.CUT_N))]
-  um = np.array(ol.VARIANTS["o2"].um)
-  jobs = [(v, g[["x0", "y0", "s0"]].to_numpy() * um,
-           g[["x1", "y1", "s1"]].to_numpy() * um, SEED + i)
-          for i, (v, g) in enumerate(cat.groupby("view"))]
   with ProcessPoolExecutor(PROCS) as pool:
-    out = list(pool.map(real_view, jobs, chunksize=8))
+    out = list(pool.map(real_view, real_jobs(), chunksize=8))
   r = pd.DataFrame([o[0] for o in out])
   r.to_csv(OUT / "views.csv", index=False)
   pd.DataFrame([p for o in out for p in o[1]], columns=[

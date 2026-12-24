@@ -4131,3 +4131,18 @@ denoising)
   quoted only (>= 5 strong). One formula, one evaluation; neighbour
   support kept out of the main formula. The user is not asked for more
   labels until the 252 lines are back.
+
+## 2026-12-24 14:33 JST — V points above chance: mostly near-parallel pairs
+
+- line_pair_excess.py, 2,025 real views, 84.8 V per view, chance 38.2.
+  Excess / chance by angle between the arms: 20-40 deg 5.5, 40-60 1.2,
+  60-80 .29, 80-100 .06, 100-120 .30, 120-140 1.1, 140-160 3.2. Of the
+  excess of 46.5 per view, 30.2 sits at 20-40 and 140-160 and 4.4 at
+  60-120. Reading (not checked by eye): double detections, kinks and
+  pieces of single tracks, not vertices.
+- Fixed rule -> keep 20-140 deg. It did not foresee the 20-40 excess; a
+  lower limit is open, to be set before any v26 angle is looked at.
+- Points where more lines end (total lines): >= 3: 5.87 per view against
+  2.22 by chance; >= 4: .59 / .20; >= 5: .106 / .019 (about 215 / 38 on
+  the plate). Same caveat: a thick track found twice also adds lines.
+- line_pairs.py was refactored (pairs(), real_jobs()); summary identical.

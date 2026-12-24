@@ -502,6 +502,9 @@ scores prongs off the line at those ends against the ends of real
 on another (T): event recall on the v26 truth, points per real view, and
 the chance count with one line of each pair moved 40 um
 (`results/line_pairs/`, points in `points.parquet`).
+`line_pair_excess.py` compares these real V points with the chance ones
+by angle, length and end distance, and counts further lines ending at
+the same point (`results/line_pair_excess/`).
 
 ```bash
 D=../e07-g4-hypernuclei/data/images
@@ -526,6 +529,7 @@ python scripts/prong_control.py
 python scripts/line_coverage.py
 python scripts/line_prongs.py                # and --control
 python scripts/line_pairs.py
+python scripts/line_pair_excess.py
 python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --events-per-set 1000 --variants o2 \
   --fixed-cuts results/real_oriented/cuts.json --save-lines \
