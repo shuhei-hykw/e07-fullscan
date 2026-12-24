@@ -4311,3 +4311,25 @@ negative is decisive (synthetic images favour the signal).
 - image_prongs (v26-type, 114 vertices): above the real 1 % / .2 % tails
   .09 / .04, STOP (< .10). Against synthetic far ends .02 / .00. Control
   with drawn rays 10.3 against noise 3.9.
+
+## 2026-12-24 14:58 JST — plan: star catalogue v2, choice of the definition
+
+- Offset of the old crops: scatter, not a convention error (A candidates
+  within 15 um: mean +.28 / -.10 +- .33 um, sd 7 um, no slope). Match
+  boxes for these crops are therefore 15 um x, y and 30 um depth.
+- `scripts/star_rules.py` -> `results/star_rules/`. Independent search,
+  in_tile N = 30 lines, seeds = closest points of line pairs. A line at a
+  point ends (+-10 um), stops short (up to 20 / 30 / 50 um) or passes
+  through. Directions = axes >= 20 deg apart in 3D, so a broken track or
+  a crossing line counts once. Seven rules: ends; ends + through; ends +
+  short 20; ends + short 30; all short 30; all short 50; capped (>= 2
+  stopping within 30 um, through lines add at most 1). Two tolerances
+  (3 / 8 and 5 / 15 um). Chance: seed pair kept, all others moved 40 um,
+  merged in the same way.
+- Choice, fixed now: among rule x tolerance x (>= 3, 4, 5 directions)
+  with chance / real <= .25, the largest share of the 70 known stars minus
+  its control. If none is <= .25, v1 stays. The 70 stars are tuning data
+  from here on: that share is not a performance claim.
+- Purity comes from new human labels. v26-type vertices are closed: "with
+  the present inputs and the methods tried, not reducible to a checkable
+  number".
