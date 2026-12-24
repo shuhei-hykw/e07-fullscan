@@ -4113,3 +4113,21 @@ denoising)
 - Rule: recall >= .25 but > 50 per view -> between; missed share >= .5
   -> go on, with a second-stage ranker. With 99 events the .26 is not
   clearly above .25. T shape: recall .12, 101.5 per view, chance 58.3.
+
+## 2026-12-24 14:31 JST — plan: what are the V points above chance (real views only)
+
+- Fable: a real / shifted likelihood ratio can only remove the 38 chance
+  pairs of 85 (at most 1.8 x) and would favour broken tracks. First look
+  at the excess = real - shifted, without the v26 truth.
+- New `scripts/line_pair_excess.py` -> `results/line_pair_excess/`, all
+  real in_tile views. Per V point: angle between the two arms (pointing
+  away from the point), shorter length, larger end distance, and the
+  number of further lines ending there >= 20 deg off both. Chance of a
+  further line: the same count with all lines moved 40 um.
+- Angle cut, decided from the real excess only: if excess / chance at
+  140-160 deg is over 1.5 x that at 60-120, keep 20-140 deg.
+- Later ranking rule (26 recalled v26 events, threshold set on real
+  views): K = 8 per view, >= 9 events go on, <= 5 stop, 6-8 weak; K = 2
+  quoted only (>= 5 strong). One formula, one evaluation; neighbour
+  support kept out of the main formula. The user is not asked for more
+  labels until the 252 lines are back.
