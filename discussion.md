@@ -4240,3 +4240,18 @@ denoising)
   share of good among the judged ones, by number of arms.
 - If a new counting rule follows, it is tuned on the even known stars
   and quoted on the odd ones.
+
+## 2026-12-24 14:47 JST — causes: lines stop short, but mostly the prongs have no line
+
+- star_causes.py, 70 known stars, lines aimed at one (control): ends
+  there 1.89 (.24), stops 10-50 um short 2.59 (.48), passes through .59
+  (.28); 14 % of the stars have no aimed line.
+- Stars with >= 3 directions >= 20 deg apart: ending lines only .10
+  (control .000), + short 30 um .17 (.004), + through .20 (.004), short
+  50 um + through .27 (.007). So a new counting rule could at best about
+  double or triple the share; 73 % of the stars lack 3 lines whatever
+  the rule. All 70 were used here, no rule was chosen.
+- Old eye labels near a catalogue point (x, y only): >= 3 arms 17 good,
+  6 unclear, 9 bad of 32 (.53 good; .17 among all 404 judged); >= 4: 4 of
+  5 good; >= 5: 3 of 3. These crops were chosen by method A rankings, so
+  this is not the purity of the whole catalogue.

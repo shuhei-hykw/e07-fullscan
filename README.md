@@ -515,6 +515,9 @@ stars.parquet`; positions in view pixels x 0.507 um, slice x 4 um), and
 `in_tile` ones. `star_check.py` compares the catalogue with the known
 eye-judged stars and the A / B' candidates, and `--blind` draws 4-arm
 points mixed with shifted decoys (key in `blind_key.csv`).
+`star_causes.py` splits the lines aimed at the known stars into ending,
+stopping short and passing through, and reads the earlier eye labels
+near catalogue points.
 
 ```bash
 D=../e07-g4-hypernuclei/data/images
@@ -544,6 +547,7 @@ python scripts/line_pair_rank.py
 python scripts/line_stars.py
 python scripts/star_sheets.py
 python scripts/star_check.py                  # and --blind
+python scripts/star_causes.py
 python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --events-per-set 1000 --variants o2 \
   --fixed-cuts results/real_oriented/cuts.json --save-lines \
