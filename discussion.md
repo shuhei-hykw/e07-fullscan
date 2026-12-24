@@ -4205,3 +4205,24 @@ denoising)
 - Blind look at 4-arm points (no crossings): 40 plus 10 decoys moved 40
   um, shuffled by script, key unread until the marks are written down.
   Claude's marks, not a reference judgement.
+
+## 2026-12-24 14:39 JST — star catalogue v2: lines of the whole view, stars kept by their own position
+
+- Known stars in v1: .06 at >= 4 arms, .17 at >= 3 (box 10-30 um makes no difference). Only 1.9 lines end at a known star (control .16); 22 of 70 have none. v1 uses in_tile lines (midpoint in the tile), so a star near a tile edge loses arms.
+- `line_stars.py --whole` -> `results/line_stars_whole/`: every N = 30 line of the view, stars kept if they lie in the view's own tile. Same arm rules. Reported next to v1 on the same known stars; the choice is thus not independent of them.
+
+## 2026-12-24 14:45 JST — star catalogue: moderately pure, but misses most known stars
+
+- Known good stars (70, from method A) also in the catalogue: >= 3 arms
+  .17 [.13, .22], >= 4 .06 [.04, .09], >= 5 .04 [.02, .07]; controls
+  <= .004. Far under the .5 guide. A looser box changes little (.23 at
+  30 / 60 um). `--whole` (lines of the whole view) gives the same three
+  numbers and 18 % more 4-arm points, so tile edges are not the cause.
+  Reading: too few lines are found and end at the star (mean 1.9 per
+  star, control .16; 22 of 70 have none).
+- Stars without crossings: >= 4 arms 1,047, of them 290 (.28) with no A /
+  B' candidate within 10 / 30 um and 819 (.78) outside the darkness top
+  256; >= 5 arms 137, 11 (.08) and 74 (.54). Whether they are stars is
+  only previewed.
+- Blind look at 4-arm points (marks saved before the key was read,
+  Claude's marks): 12 of 40 clear stars, 5 maybe; decoys 0 of 10.

@@ -511,6 +511,10 @@ detections of a track within a view and lists the points where three or
 more lines end, 20 degrees or more apart (`results/line_stars/
 stars.parquet`; positions in view pixels x 0.507 um, slice x 4 um), and
 `star_sheets.py` draws contact sheets of them.
+`line_stars.py --whole` uses all lines of a view instead of the
+`in_tile` ones. `star_check.py` compares the catalogue with the known
+eye-judged stars and the A / B' candidates, and `--blind` draws 4-arm
+points mixed with shifted decoys (key in `blind_key.csv`).
 
 ```bash
 D=../e07-g4-hypernuclei/data/images
@@ -539,6 +543,7 @@ python scripts/line_pair_excess.py
 python scripts/line_pair_rank.py
 python scripts/line_stars.py
 python scripts/star_sheets.py
+python scripts/star_check.py                  # and --blind
 python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --events-per-set 1000 --variants o2 \
   --fixed-cuts results/real_oriented/cuts.json --save-lines \

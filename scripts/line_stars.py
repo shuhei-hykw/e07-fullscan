@@ -11,7 +11,12 @@ counted as through pairs; a point made only of two of them is a
 crossing. Chance: the seed pair is kept and all other lines are moved by
 SHIFT_UM. Points within MERGE_STAR_UM are merged, most arms first.
 
-  python scripts/line_stars.py   # -> results/line_stars/
+--whole uses every line of the view instead of the in_tile ones (a star
+near a tile edge otherwise loses the arms whose midpoint is outside) and
+keeps the stars that lie in the view's own tile (TILE_PX half width).
+
+  python scripts/line_stars.py           # -> results/line_stars/
+  python scripts/line_stars.py --whole   # -> results/line_stars_whole/
 """
 from __future__ import annotations
 
@@ -26,6 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import line_pairs as pr                                       # noqa: E402
 
 OUT = pr.vp.REPO / "results/line_stars"
+OUT_WHOLE = pr.vp.REPO / "results/line_stars_whole"
 SAME_DEG = 20.0
 SAME_XY_UM = 3.0
 SAME_Z_UM = 8.0
@@ -35,6 +41,9 @@ MERGE_STAR_UM = 10.0
 MIN_ARMS = 3
 MAX_ARMS = 6
 CHUNK = 8
+CENTRE_PX = 1023.5
+REACH_PX = 120.0         # arms of a star in the tile end within this of it
+TILE_PX = 494.0          # half the 988 px stage step
 
 
 def unique_lines(a, b, score):
@@ -77,10 +86,29 @@ def arms_at(m, first, a, b, u, n, score, skip):
   return np.array(out)
 
 
+def whole_jobs():
+  """As line_pairs.real_jobs with every N = 30 line of each view."""
+  t = pd.read_parquet(pr.lp.RUN / "lines.parquet", columns=[
+    "view", "x0", "y0", "s0", "x1", "y1", "s1", "chance", "score"])
+  t = t[t.chance <= int(pr.lc.CUT_N)]
+  um = np.array(pr.ol.VARIANTS["o2"].um)
+  return [(v, g[["x0", "y0", "s0"]].to_numpy() * um,
+           g[["x1", "y1", "s1"]].to_numpy() * um, g.score.to_numpy(),
+           pr.SEED + i, True) for i, (v, g) in enumerate(
+             t.groupby("view"))]
+
+
 def view(job):
-  name, a, b, score, seed = job
+  name, a, b, score, seed, *whole = job
   k = unique_lines(a, b, score)
-  n_all, (a, b, score) = len(a), (a[k], b[k], score[k])
+  n_all, n_kept = len(a), len(k)
+  a, b, score = a[k], b[k], score[k]
+  if whole:            # drop lines with no end near the tile (speed only)
+    lim = (TILE_PX + REACH_PX) * pr.ol.VARIANTS["o2"].um[0]
+    c0 = CENTRE_PX * pr.ol.VARIANTS["o2"].um[0]
+    k = np.any([(np.abs(e[:, :2] - c0) <= lim).all(axis=1)
+                for e in (a, b)], axis=0)
+    a, b, score = a[k], b[k], score[k]
   rng = np.random.default_rng(seed)
   f = rng.uniform(0, 2 * np.pi)
   sh = pr.SHIFT_UM * np.array([np.cos(f), np.sin(f), 0])
@@ -88,6 +116,9 @@ def view(job):
   c = pr.pairs(a, b)
   v = np.flatnonzero(c["V"])
   v = v[pr.merge(c["mid"][v], c["size"][v])]
+  if whole:
+    px = c["mid"][v][:, :2] / pr.ol.VARIANTS["o2"].um[0]
+    v = v[(np.abs(px - CENTRE_PX) <= TILE_PX).all(1)]
   rows = []
   for x in v:
     i, j, m = c["i"][x], c["j"][x], c["mid"][x]
@@ -109,13 +140,16 @@ def view(job):
         keep.append(q)
         dead[tree.query_ball_point(tree.data[q], MERGE_STAR_UM)] = True
     r["kept"] = np.isin(np.arange(len(r)), keep)
-  return r, (n_all, len(a))
+  return r, (n_all, n_kept)
 
 
 def main() -> int:
-  OUT.mkdir(parents=True, exist_ok=True)
+  whole = "--whole" in sys.argv[1:]
+  out_dir = OUT_WHOLE if whole else OUT
+  out_dir.mkdir(parents=True, exist_ok=True)
+  jobs = whole_jobs() if whole else pr.real_jobs(score=True)
   with ProcessPoolExecutor(pr.PROCS) as pool:
-    out = list(pool.map(view, pr.real_jobs(score=True), chunksize=CHUNK))
+    out = list(pool.map(view, jobs, chunksize=CHUNK))
   r = pd.concat([o[0] for o in out], ignore_index=True)
   nl = np.array([o[1] for o in out])
   nv = len(out)
@@ -132,10 +166,10 @@ def main() -> int:
                  f" {int(s.crossing.sum()):6d}")
   text = "\n".join(lines) + "\n"
   print(text, end="")
-  (OUT / "summary.txt").write_text(text)
+  (out_dir / "summary.txt").write_text(text)
   s = r[r.kept.astype(bool) & (r.arms >= MIN_ARMS)]
   s.drop(columns=["kept", "arms_chance"]).sort_values(
-    "arms", ascending=False).to_parquet(OUT / "stars.parquet", index=False)
+    "arms", ascending=False).to_parquet(out_dir / "stars.parquet", index=False)
   return 0
 
 
