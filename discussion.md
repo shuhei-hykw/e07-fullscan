@@ -4065,3 +4065,16 @@ denoising)
   and grid on both sides. Rule as fixed above, wide tube, covered T1+T2.
   Also reported: thin tube, line ends of the same synthetic windows away
   from any truth vertex, event recall at K per view.
+
+## 2026-12-24 14:26 JST — line-seeded prongs, factor 2: stopped by the fixed rule
+
+- line_prongs.py: 114 covered T1+T2 vertices against 20,000 real in_tile
+  line ends. Wide tube (primary): .19 / .00 / .00 above the 10 % / 1 % /
+  .2 % tails -> STOP (rule: < .10 at 1 %). Thin tube: .20 / .04 / .00.
+  Same against synthetic line ends away from any vertex.
+- The wide tube is saturated: mean score .96 at real line ends, .97 at
+  truth. Event recall K = 256 is .24, no better than chance (256 of
+  1,319 ends per view = .19 for a single end).
+- Together: o2 lines reach .77 of the T1/T2 events, but neither a free
+  centre nor a line end separates short prongs from background in the
+  present hits. No further tube or threshold tuning on these events.

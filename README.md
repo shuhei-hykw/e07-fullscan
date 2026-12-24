@@ -493,6 +493,10 @@ orientations as the chance level and the unoriented star as reference
 `prong_control.py` is its positive control: the filled length along
 each true prong at the true centre, against random directions and after
 injecting ideal hits.
+`line_coverage.py` counts the v26 truth vertices at which an o2 line
+ends or passes (control: vertices moved 40 um), and `line_prongs.py`
+scores prongs off the line at those ends against the ends of real
+`in_tile` lines (`results/line_coverage/`, `results/line_prongs/`).
 
 ```bash
 D=../e07-g4-hypernuclei/data/images
@@ -513,6 +517,9 @@ python scripts/label_lines.py sample           # then render; review
 python scripts/view_residual_map.py           # and --single
 python scripts/merge_views.py
 python scripts/vertex_prongs.py               # then --summary
+python scripts/prong_control.py
+python scripts/line_coverage.py
+python scripts/line_prongs.py
 python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --events-per-set 1000 --variants o2 \
   --fixed-cuts results/real_oriented/cuts.json --save-lines \
