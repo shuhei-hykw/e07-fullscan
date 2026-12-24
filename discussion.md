@@ -4078,3 +4078,25 @@ denoising)
 - Together: o2 lines reach .77 of the T1/T2 events, but neither a free
   centre nor a line end separates short prongs from background in the
   present hits. No further tube or threshold tuning on these events.
+
+## 2026-12-24 14:27 JST — plan: vertices from line pairs only (convergences)
+
+- Fable: the hit-stage search for short prongs is closed. One check left:
+  ideal prongs through the line_prongs code (`--control`).
+- New `scripts/line_pairs.py` -> `results/line_pairs/`. Reads the saved
+  v26 o2 lines and the in_tile catalogue (N = 30 cut); nothing else runs.
+- Convergence: closest points of two lines within 3 um in x, y and 8 um
+  in depth, angle 20-160 deg, both lines with an end within 10 um of it
+  along the line (V). T shape (one ends, the other passes) counted
+  apart. Points within 6 um merged. Truth match: T1/T2 vertex within
+  6 um in x, y and 10 um in depth.
+- Measured: event recall on v26 (99 events; control = vertices moved 40
+  um, 8 directions); V points per real view; chance = the second line of
+  every pair moved 40 um; share of recalled events that darkness top 256
+  misses.
+- Rule fixed now, V shape: go on if recall >= .25 and <= 50 per view
+  (strong: <= 10); stop if recall < .10, or < .25 with > 200 per view;
+  otherwise go on only if >= .5 of the recalled events are missed by
+  darkness, with a second-stage ranker. Invalid if the control exceeds
+  1/3 of the recall. The 10 um is not moved afterwards. Real convergences
+  include true reactions, so the count is not a fake count.
