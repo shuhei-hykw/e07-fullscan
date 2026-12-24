@@ -4146,3 +4146,27 @@ denoising)
   2.22 by chance; >= 4: .59 / .20; >= 5: .106 / .019 (about 215 / 38 on
   the plate). Same caveat: a thick track found twice also adds lines.
 - line_pairs.py was refactored (pairs(), real_jobs()); summary identical.
+
+## 2026-12-24 14:35 JST — ranking of V points: one formula fixed, evaluated once; star catalogue apart
+
+- Fixed before any v26 angle or rank is looked at. New
+  `scripts/line_pair_rank.py` -> `results/line_pair_rank/`.
+  - Keep V pairs with the arms 40-140 deg apart (symmetric excess, real
+    views only). Order: sum of the two end distances, smallest first.
+    Points within 6 um merged, best first.
+  - Branch, real views only: if within 40-140 deg the excess / chance of
+    the larger end distance at 0-4 um is under 1.5 x that at 6-10 um,
+    the distance does not tell chance apart; order by the x, y gap of the
+    two lines instead.
+  - Threshold s_K: K points per real view. Rule unchanged: of the 26
+    recalled v26 events, >= 9 at K = 8 go on, <= 5 stop, 6-8 weak and
+    not continued. Random order gives about 26 K / (points per view).
+    K = 2, 32 and the union with darkness are quoted.
+- Star catalogue, separate from this rule: new `scripts/line_stars.py`
+  -> `results/line_stars/`. Lines of one view within 20 deg, 3 um
+  sideways, 8 um in depth and overlapping by half the shorter length are
+  one track (higher score kept). Arms = lines ending at the point, taken
+  by score, >= 20 deg from every arm taken; opposite arms (>= 160 deg)
+  are flagged as through-going; two through pairs only = crossing.
+- Then crops of about 30 stars and 10 pairs at 20-40 deg, looked at by
+  Claude to get a first idea only; not a reference judgement.
