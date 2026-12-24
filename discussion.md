@@ -4276,3 +4276,38 @@ covered T1 / T2 vertices, real in_tile line ends (40 views x 100 lines),
 synthetic far ends. Rule: share of vertices above the real tail >= .30 at
 1 % and >= .15 at .2 % GO; < .10 at 1 % STOP; otherwise between. Only a
 negative is decisive (synthetic images favour the signal).
+
+## 2026-12-24 14:55 JST — correction plan: positions of the old crops are 5-10 um off
+
+- The first star_feature run dropped 266 of 404 crops, and the old crop
+  positions scatter by 5-10 um around the present candidates. star_causes
+  counted lines within 5 um of those positions, so its "73 % lack 3
+  directions" may be too pessimistic. The first odd-side number (gain
+  +.07, no evidence) stands as recorded but rests on 68 crops.
+- `star_causes.py --recentre` -> `causes_recentred.txt`: largest number of
+  directions over centres within 12 um (2 um grid) and depth 0, +-15 um;
+  the control (stars moved 40 um) is maximised in the same way.
+- Exploratory, not a decision: 404 labels, cross-validated over views,
+  base = largest review_score and darkness of A within 15 um, with and
+  without the recentred directions; AUC with bootstrap over views.
+
+## 2026-12-24 14:56 JST — CORRECTION: lines do reach most known stars; image rays STOP
+
+- Withdrawn: "73 % of the known stars lack 3 lines whatever the rule"
+  (star_causes). The old crop positions are 5-10 um off and the count
+  allowed 5 um. (The crop names do carry a display slice; "no depth" was
+  also wrong.)
+- Recentred (12 um, depth +-15 um; control maximised alike), known stars
+  with >= 3 directions: ends .47 (.025), ends + short 30 um .69 (.071),
+  all with short 30 .79 (.104). >= 4: .19 (.000), .33 (.002), .37 (.004).
+  The v1 catalogue finds only .17 / .06, so its star definition loses
+  them, not the line finder. Its purity numbers are unchanged.
+- Old labels, 328 crops (67 good), cross-validated AUC: A score alone
+  .623, + directions .705-.766, every rule's 90 % interval above 0.
+  Exploratory: six rules, known stars reused, positions maximised.
+- star_feature (fixed plan): odd side gain +.07 [-.27, +.36], NO
+  EVIDENCE. Kept as recorded, but 266 of 404 crops had been dropped by the
+  nearest-candidate match, so it says little.
+- image_prongs (v26-type, 114 vertices): above the real 1 % / .2 % tails
+  .09 / .04, STOP (< .10). Against synthetic far ends .02 / .00. Control
+  with drawn rays 10.3 against noise 3.9.

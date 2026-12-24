@@ -518,6 +518,11 @@ points mixed with shifted decoys (key in `blind_key.csv`).
 `star_causes.py` splits the lines aimed at the known stars into ending,
 stopping short and passing through, and reads the earlier eye labels
 near catalogue points.
+`--recentre` repeats the count at the best
+centre within 12 um, because the old crop positions are 5-10 um off (use
+this one). `star_feature.py` tests the line directions as an addition to
+the A score on an even / odd split. `image_prongs.py` looks for dark rays
+in the image at line ends (v26-type vertices; result: STOP).
 
 ```bash
 D=../e07-g4-hypernuclei/data/images
@@ -547,7 +552,9 @@ python scripts/line_pair_rank.py
 python scripts/line_stars.py
 python scripts/star_sheets.py
 python scripts/star_check.py                  # and --blind
-python scripts/star_causes.py
+python scripts/star_causes.py                 # and --recentre
+python scripts/star_feature.py
+python scripts/image_prongs.py                # and --control; 3 min, GPU
 python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --events-per-set 1000 --variants o2 \
   --fixed-cuts results/real_oriented/cuts.json --save-lines \

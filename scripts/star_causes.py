@@ -11,12 +11,19 @@ short and through lines are added, with stars moved 40 um as control.
 Second part: earlier judged crops of method A within MATCH_UM (x, y
 only, the crops have no depth) of a catalogue point, by arms.
 
+The crop positions are 5-10 um off, so --recentre takes the largest
+number of directions over centres within SEARCH_UM and DEPTHS_UM (the
+control is maximised in the same way), and tests on all judged crops,
+cross-validated over views, whether it adds to the A score.
+
   python scripts/star_causes.py   # -> results/line_stars/causes.txt
+  python scripts/star_causes.py --recentre   # -> causes_recentred.txt
 """
 from __future__ import annotations
 
 import re
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -35,6 +42,13 @@ GAP_BINS = (10, 20, 30, 40, 50)
 SAME_DEG = 20.0
 MIN_DIR = 3
 MATCH_UM = 10.0
+SEARCH_UM, GRID_UM = 12.0, 2.0
+DEPTHS_UM = (-15.0, 0.0, 15.0)
+CAND_UM = 15.0
+FOLDS = 5
+N_BOOT = 2000
+SEED = 20261224
+PROCS = 20
 NEAR_UM = 1000.0         # line midpoints searched around a star
 
 
@@ -171,7 +185,113 @@ def old_labels(stage, lines):
                                                                   5)))
 
 
+def near(p, pz, a, b, z):
+  """Lines that some centre of the search could be aimed at."""
+  k = np.flatnonzero((np.abs((a + b) / 2 - p) < NEAR_UM).all(axis=1))
+  d = b[k] - a[k]
+  n = np.maximum(np.hypot(d[:, 0], d[:, 1]), 1e-9)
+  u = d / n[:, None]
+  w = p - a[k]
+  s = (w * u).sum(axis=1)
+  perp = np.abs(w[:, 0] * u[:, 1] - w[:, 1] * u[:, 0])
+  k = k[(perp <= PERP_UM + SEARCH_UM) &
+        (np.maximum(-s, s - n) <= REACH_UM + SEARCH_UM)]
+  return p, pz, a[k], b[k], z[k]
+
+
+def recentred(job):
+  """Largest number of directions per rule over the search centres."""
+  p, pz, a, b, z = job
+  g = np.arange(-SEARCH_UM, SEARCH_UM + 1e-6, GRID_UM)
+  c = np.stack(np.meshgrid(g, g), -1).reshape(-1, 2)
+  c = c[np.hypot(c[:, 0], c[:, 1]) <= SEARCH_UM]
+  best = dict.fromkeys(RULES, 0)
+  for v in c:
+    for dz in DEPTHS_UM:
+      x = aimed(p + v, pz + dz, a, b, z)
+      for k, f in RULES.items():
+        if len(x) > best[k]:
+          best[k] = max(best[k], directions(x.ang[f(x)]))
+  return best
+
+
+def recentre(stage, lines):
+  import star_feature as sf
+  from sklearn.metrics import roc_auc_score
+  from sklearn.model_selection import GroupKFold, cross_val_predict
+  geo = load_lines(stage)
+  kn = pd.read_csv(sc.st.OUT / "known.csv")
+  q = kn[["px_um", "py_um"]].to_numpy()
+  jobs = [near(p + v, z, *geo) for v in [(0, 0), *sc.shifts()]
+          for p, z in zip(q, kn.pz_um)]
+  d = pd.concat([pd.read_csv(sc.REPO / "results" / f) for f in LABELS],
+                ignore_index=True)
+  d = pd.concat([d, d.filename.str.extract(sf.CROP).astype(
+    dict(sl=float, x=float, y=float))], axis=1)
+  for r in d.itertuples():
+    sz = stage[r.view][1]
+    jobs.append(near(sc.plate(r.view, np.array([r.x, r.y]), stage),
+                     np.interp(r.sl, np.arange(len(sz)), sz), *geo))
+  with ProcessPoolExecutor(PROCS) as pool:
+    m = pd.DataFrame(list(pool.map(recentred, jobs, chunksize=4)))
+  n = len(kn)
+  star, ctl, lab = m[:n], m[n:-len(d)], m[-len(d):].reset_index(drop=True)
+  lines.append(f"best centre within {SEARCH_UM:.0f} um, depth "
+               f"{DEPTHS_UM}: share of the {n} known stars with >= 3 "
+               "(>= 4) directions, control")
+  for k in RULES:
+    lines.append(f"  {k:16s} " + "   ".join(
+      f"{(star[k] >= j).mean():.2f} {(ctl[k] >= j).mean():.3f}"
+      for j in (3, 4)))
+  s = pd.read_parquet(sf.UNION / "scores_full.parquet", columns=[
+    "union_row", "source"] + sf.BASE)
+  u = pd.read_parquet(sf.UNION / "union.parquet",
+                      columns=["view", "vx_px", "vy_px"])
+  u = u[u.view.isin(d.view.unique())]
+  c = dict(list(s[s.source == "A"].merge(
+    u, left_on="union_row", right_index=True).groupby("view")))
+  rows = []
+  for r in d.itertuples():
+    e = c[r.view]
+    e = e[np.hypot(e.vx_px - r.x, e.vy_px - r.y) * sf.PX_UM <= CAND_UM]
+    rows.append(e[sf.BASE].max())
+  base = pd.DataFrame(rows).reset_index(drop=True)
+  miss = base.isna().any(axis=1).to_numpy()
+  y = (d.label == "good").to_numpy()[~miss].astype(int)
+  grp = d.view[~miss].to_numpy()
+  lines.append(f"\njudged crops with an A candidate within {CAND_UM:.0f} "
+               f"um: {len(y)} of {len(d)} ({y.sum()} good); AUC, "
+               f"{FOLDS}-fold over views, exploratory")
+
+  def cv(x):
+    return cross_val_predict(sf.model(), x, y, groups=grp, method=
+                             "predict_proba", cv=GroupKFold(FOLDS))[:, 1]
+
+  p0 = cv(base[~miss])
+  idx = list(pd.Series(range(len(y))).groupby(grp).indices.values())
+  rng = np.random.default_rng(SEED)
+  lines.append(f"  base alone {roc_auc_score(y, p0):.3f}")
+  for k in RULES:
+    p1 = cv(base[~miss].assign(lines=lab[k][~miss]))
+    b = []
+    for _ in range(N_BOOT):
+      j = np.concatenate([idx[i] for i in
+                          rng.integers(0, len(idx), len(idx))])
+      b.append(roc_auc_score(y[j], p1[j]) - roc_auc_score(y[j], p0[j]))
+    lo, hi = np.percentile(b, (5, 95))
+    lines.append(f"  + {k:16s} {roc_auc_score(y, p1):.3f}, gain "
+                 f"[{lo:+.3f}, {hi:+.3f}]; lines alone "
+                 f"{roc_auc_score(y, lab[k][~miss]):.3f}")
+
+
 def main() -> int:
+  if "--recentre" in sys.argv[1:]:
+    lines = []
+    recentre(load_stage(), lines)
+    text = "\n".join(lines) + "\n"
+    print(text, end="")
+    (sc.st.OUT / "causes_recentred.txt").write_text(text)
+    return 0
   stage, lines = load_stage(), []
   causes(stage, lines)
   old_labels(stage, lines)
