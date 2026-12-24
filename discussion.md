@@ -4049,3 +4049,19 @@ denoising)
   positive control on all events); negatives = ends of real in_tile o2
   lines. Go on: >= .30 at the 1e-2 tail and >= .15 at 2e-3; stop: < .10
   at 1e-2. The B side is a secondary, not independent, check.
+
+## 2026-12-24 14:25 JST — factor 1 passes (.77); factor 2 details fixed
+
+- line_coverage.py: events with a T1/T2 vertex (99): covered .77
+  [.73, .81], control .11 -> go on. T1 .70, T2 .54, T1+T2 .61 (control
+  .07); ends .54, through .16 of the vertices.
+- Factor 2, new `scripts/line_prongs.py` -> `results/line_prongs/`.
+  Centre = the line end (truth: the end of the nearest covering line; if
+  that line passes through, the foot, which is optimistic). Score = the
+  largest share of the 7 radial bins (4-25 um) filled by oriented hits
+  in one tube >= 20 deg off the line, both ways; ties by the number of
+  hits in that tube. Negatives: both ends of random in_tile catalogue
+  lines (N = 30 cut), 40 real views x 250 lines = 20,000 ends. Same code
+  and grid on both sides. Rule as fixed above, wide tube, covered T1+T2.
+  Also reported: thin tube, line ends of the same synthetic windows away
+  from any truth vertex, event recall at K per view.
