@@ -4187,3 +4187,21 @@ denoising)
   stars, 3 likely (6, 8, 17), 2 not (7, 9). 5 arms: 5 of 8 clear stars.
   Pairs at 20-40 deg: none of 10 a star, about 5 on a single track, the
   rest unclear. Random places: none of 10 centred on a star.
+
+## 2026-12-24 14:38 JST — plan: star catalogue against known stars and existing candidates
+
+- New `scripts/star_check.py` -> `results/line_stars/check.txt`,
+  `stars_plate.parquet`. Known: the 70 eye-judged good stars
+  (real_vertices_good_v6.csv), chosen from method A, so the number is
+  "share of A-found good stars also in the o2 catalogue", biased high
+  as a recall (both methods like flat, straight, many-armed stars).
+- Fixed before looking: match 10 um in x, y and 15 um in depth on the
+  plate; by >= 3 / 4 / 5 arms with Wilson 68 % intervals; control =
+  known stars moved 40 um; also without the classifier-training views.
+  Other direction: catalogue stars with no A and no B' darkness top-770
+  candidate within 10 / 30 um, and those outside the darkness top 16 /
+  256 of the view, with the same shifted control. No stop rule; guide:
+  >= .5 at >= 4 arms.
+- Blind look at 4-arm points (no crossings): 40 plus 10 decoys moved 40
+  um, shuffled by script, key unread until the marks are written down.
+  Claude's marks, not a reference judgement.
