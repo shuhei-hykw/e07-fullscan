@@ -314,8 +314,10 @@ pytest -m slow tests/test_graphdet.py         # 両方
   10°）に覆われた線を落とす。中点が端から 100 px 未満の線は目録から外す。`in_tile`（中点が自分の視野のタイル）が 1 か所 1 視野の
   主の目録、`border_only` は中央の視野で再現しなかった線。出力 `catalogue.parquet`、`dups.parquet`、`coverage.npz`。
   線分の数で、視野の境目で切れた断片はつないでいない。
-- 星の目録: `scripts/line_stars.py`（約 13 s、`catalogue.parquet` の in_tile、N = 30）。視野の中の二重検出を除き、1 点で終わる腕を数える。
-  出力 `results/line_stars/stars.parquet`（腕 3 本以上。座標は視野内の px × 0.507 µm、深さはスライス × 4 µm）。
+- 星の目録 v2: `scripts/star_rules.py`（約 70 s、`catalogue.parquet` の in_tile、N = 30）→ `scripts/star_v2.py`（約 10 s）。
+  1 点で終わるか 30 µm 手前までで止まる線が、20° 以上離れて 5 方向以上（許容 xy 5 µm、深さ 15 µm）。
+  出力 `results/star_rules/stars.parquet`（2,731 点。x_px、y_px、slice は視野内、px_um ほかは乾板の座標、no_cand は A / B' の候補なし）。
+  旧版 `line_stars.py` は、二重検出の除去などの関数を v2 が使う。
 - 人の判定用の標本: `scripts/label_lines.py sample`（層別、おとり、再掲）→ `render` → `results/label_lines/`。
   鍵 `key.csv` は判定が終わるまで見ない。
 
