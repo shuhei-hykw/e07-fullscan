@@ -497,6 +497,11 @@ injecting ideal hits.
 ends or passes (control: vertices moved 40 um), and `line_prongs.py`
 scores prongs off the line at those ends against the ends of real
 `in_tile` lines (`results/line_coverage/`, `results/line_prongs/`).
+`line_prongs.py --control` runs ideal prongs through the same code.
+`line_pairs.py` finds points where two o2 lines both end (V) or one ends
+on another (T): event recall on the v26 truth, points per real view, and
+the chance count with one line of each pair moved 40 um
+(`results/line_pairs/`, points in `points.parquet`).
 
 ```bash
 D=../e07-g4-hypernuclei/data/images
@@ -519,7 +524,8 @@ python scripts/merge_views.py
 python scripts/vertex_prongs.py               # then --summary
 python scripts/prong_control.py
 python scripts/line_coverage.py
-python scripts/line_prongs.py
+python scripts/line_prongs.py                # and --control
+python scripts/line_pairs.py
 python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --events-per-set 1000 --variants o2 \
   --fixed-cuts results/real_oriented/cuts.json --save-lines \

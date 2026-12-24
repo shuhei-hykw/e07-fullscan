@@ -4100,3 +4100,16 @@ denoising)
   darkness, with a second-stage ranker. Invalid if the control exceeds
   1/3 of the recall. The 10 um is not moved afterwards. Real convergences
   include true reactions, so the count is not a fake count.
+
+## 2026-12-24 14:29 JST — line pairs: between the limits, go on with a second-stage ranker
+
+- line_prongs.py --control: 200 ideal prongs fill every bin (1.01, 1.01),
+  so the factor 2 stop is not a code error.
+- line_pairs.py, V shape (both lines end within 10 um of the point):
+  event recall .26 of 99 (26 events; control .01); T1 .17, T2 .20 of the
+  vertices. Real in_tile: 84.8 points per view (sd 18.2), chance (one
+  line moved 40 um) 38.2. 77 % of the recalled events are missed by
+  darkness top 256 (.28 alone; union .48).
+- Rule: recall >= .25 but > 50 per view -> between; missed share >= .5
+  -> go on, with a second-stage ranker. With 99 events the .26 is not
+  clearly above .25. T shape: recall .12, 101.5 per view, chance 58.3.

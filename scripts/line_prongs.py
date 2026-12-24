@@ -15,6 +15,7 @@ as a second set, line ends of the synthetic windows more than FAR_UM
 from every truth vertex.
 
   python scripts/line_prongs.py   # -> results/line_prongs/
+  python scripts/line_prongs.py --control   # ideal prongs only
 """
 from __future__ import annotations
 
@@ -50,6 +51,8 @@ RULE = {1e-2: 0.30, 2e-3: 0.15}
 STOP = 0.10
 TOP_KS = (2, 16, 256)
 N_TOTAL_VIEWS = 2025
+N_CONTROL = 200
+IDEAL_STEP_UM = 1.5        # spacing of the ideal hits
 SEED = 20261224
 PROCS = 20
 
@@ -171,8 +174,36 @@ def truth_event(job):
   return rows
 
 
+def control():
+  """Code check on an empty field: one ideal prong OFF_DEG or more from
+  the line must fill every bin, across-pointing hits none."""
+  rng = np.random.default_rng(SEED)
+  um = np.array(ol.VARIANTS["o2"].um)
+  e, rows = np.zeros(3), []
+  r = np.arange(vp.R0_UM, vp.RMAX_UM, IDEAL_STEP_UM)
+  while len(rows) < N_CONTROL:
+    u = unit(np.zeros((2, 3)), rng.normal(size=(2, 3)) * [1, 1, 0.3])
+    if abs(u[0] @ u[1]) > np.cos(np.radians(OFF_DEG + 5)):
+      continue
+    pts = r[:, None] * u[1]
+    ax = np.tile(unit(np.zeros(2), u[1, :2]), (len(r), 1))
+    tree = cKDTree(pts)
+    good = score_end(e, u[0], pts, tree, ax, um[2])
+    bad = score_end(e, u[0], pts, tree, ax[:, ::-1] * [-1, 1], um[2])
+    rows.append([good[k] for k in TUBES] + [bad[k] for k in TUBES])
+  m = np.array(rows)
+  text = f"{len(m)} ideal prongs, tubes {list(TUBES)}: score mean "
+  text += f"{m[:, :2].mean(0).round(2)}, min {m[:, :2].min(0).round(2)}; "
+  text += f"crosswise mean {m[:, 2:].mean(0).round(2)}\n"
+  print(text, end="")
+  (OUT / "control.txt").write_text(text)
+
+
 def main() -> int:
   OUT.mkdir(parents=True, exist_ok=True)
+  if "--control" in sys.argv[1:]:
+    control()
+    return 0
   rng = np.random.default_rng(SEED)
   cat = pd.read_parquet(RUN / "catalogue.parquet", columns=[
     "view", "x0", "y0", "s0", "x1", "y1", "s1", "len_um", "chance",
