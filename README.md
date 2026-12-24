@@ -529,6 +529,9 @@ in the image at line ends (v26-type vertices; result: STOP).
 the catalogue of the chosen one, `results/star_rules/stars.parquet`
 (replaces `line_stars`). `star_v2.py --blind` draws points mixed with
 decoys.
+`label_stars.py` samples and renders the blind human label set of the
+catalogue (`results/label_stars/`, 105 crops, good / unclear / bad;
+`key.csv` must not be shown to the labeller).
 
 ```bash
 D=../e07-g4-hypernuclei/data/images
@@ -562,6 +565,7 @@ python scripts/star_causes.py                 # and --recentre
 python scripts/star_feature.py
 python scripts/star_rules.py
 python scripts/star_v2.py                     # and --blind
+python scripts/label_stars.py sample && python scripts/label_stars.py render
 python scripts/image_prongs.py                # and --control; 3 min, GPU
 python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --events-per-set 1000 --variants o2 \
