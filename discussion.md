@@ -3980,3 +3980,32 @@ denoising)
   candidates, chance calibrated by orientation shuffle / tile rotation,
   event split, T1/T2/T3 strata, event-level metric at operating K, no
   darkness weights). A plan entry comes before any run.
+
+## 2026-12-24 14:10 JST — plan: vertex-conditioned short prongs, upper bound first
+
+- Owned: new `scripts/vertex_prongs.py`, output `results/vertex_prongs/`.
+  Reads `results/export_rich/` (v26 twoview nagara30_A, nagara80_A; 110
+  events), `results/sim_eval/`, the v26 truth, and the o2 lines in
+  `results/oriented_lines_realcut/lines/`. No new rendering, no real-view
+  run, nothing written to the other repo.
+- Statistic: elongated hits (elong >= .5, slices collapsed) at 4-25 um
+  from a centre whose orientation is within 15 deg (x, y) of the radial
+  direction, grouped into arms along rays (thin tube, contiguous filled
+  length). Features: 2nd / 3rd longest arm, 2nd arm not back-to-back,
+  3rd after merging back-to-back pairs, summed length of the top 3. No
+  darkness weight (synthetic tracks are paler than real ones).
+- Same centre maximisation (+-6 um in x, y; +-2 slices) for truth
+  vertices and candidates. Chance: orientations permuted among the
+  elongated hits of the window, same maximisation; reported raw and as
+  the excess over the permuted mean. The old unoriented star at the same
+  centres is the reference.
+- Negatives: non-truth candidates (A + B' darkness top 3000), and
+  convergences of two o2 lines as a second pool.
+- Split: even events tune (choice of feature), odd events evaluate.
+  Strata T1 / T2 / T3 as cand_ceiling. Metrics: share of truth vertices
+  above the 10 %, 1 %, .1 % tail of the non-truth candidates, and event
+  recall (T1/T2) at K = 2, 16, 256 per view next to darkness.
+- Fixed before the run, on the odd events, T1+T2 at the true position,
+  1 % tail: >= .30 go on to a ranker; < .10 stop this statistic; between
+  the two, discuss. T1 alone is reported but does not decide.
+- Labels have not arrived; the label sample stays frozen.
