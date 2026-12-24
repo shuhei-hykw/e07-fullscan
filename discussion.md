@@ -4255,3 +4255,24 @@ denoising)
   6 unclear, 9 bad of 32 (.53 good; .17 among all 404 judged); >= 4: 4 of
   5 good; >= 5: 3 of 3. These crops were chosen by method A rankings, so
   this is not the purity of the whole catalogue.
+
+## 2026-12-24 14:51 JST — plan: line directions as a ranking feature; image rays at line ends
+
+(1) `scripts/star_feature.py` -> `results/line_stars/feature.txt`. The 404
+old eye labels, good against unclear + bad. Base: review_score and
+darkness of the nearest A candidate (within 10 um x, y). Added: number of
+line directions aimed at the place (star_causes; ends / ends + short 30 /
+all, short 30). Logistic fits on the even side (split by view), where the
+one feature is chosen; one evaluation on the odd side. Metric: share of
+the good ones in the top third. Adopt if it rises by >= .10 and the lower
+end of the 90 % interval (bootstrap over views) is above 0; otherwise no
+evidence. Known caveat: star_causes already used all 70 good stars.
+(2) `scripts/image_prongs.py` -> `results/image_prongs/`. Centres as in
+line_prongs (along the line +-10 um, +-2 slices); ray 4-25 um, 7 px wide,
+every 5 deg, end up to +-4 slices off, not within 20 deg of the line;
+score = mean optical density of the ray minus the two flanks, over the
+robust spread of the same quantity in that image, best ray. Same 114
+covered T1 / T2 vertices, real in_tile line ends (40 views x 100 lines),
+synthetic far ends. Rule: share of vertices above the real tail >= .30 at
+1 % and >= .15 at .2 % GO; < .10 at 1 % STOP; otherwise between. Only a
+negative is decisive (synthetic images favour the signal).
