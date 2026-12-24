@@ -4009,3 +4009,21 @@ denoising)
   1 % tail: >= .30 go on to a ranker; < .10 stop this statistic; between
   the two, discuss. T1 alone is reported but does not decide.
 - Labels have not arrived; the label sample stays frozen.
+
+## 2026-12-24 14:22 JST — vertex-conditioned prongs: stopped by the fixed rule
+
+- vertex_prongs.py, 110 events, 43,871 negative candidates. Odd events,
+  T1+T2 truth vertices (n 96) above the 1 % tail: oriented .01, excess
+  over permuted .00, unoriented star .02, permuted orientations .03.
+  Rule: under .10 = stop. Orientation adds nothing over the permuted
+  level; the small overall separation (AUC .70 against .69 permuted) is
+  local hit density. Two-line convergences as negatives are worse.
+- Positive control (prong_control.py, 881 true prongs, true centre and
+  direction, no maximisation): injected ideal hits fill .96 (code is
+  right); real hits fill .19 against .03 in random directions (heavy
+  .30, proton .10, pi- .03). A wider tube (2 um, 8 um, 30 deg) gives
+  heavy .64 against .19 random. So a signal exists for a known centre
+  and direction, and is lost in the maximum over 405 centres and all
+  directions (second arm of a negative 13.6 of 21 um).
+- The tube scan is a diagnostic after the decision; the statistic is not
+  re-tuned on these events. Next step under discussion with Fable.

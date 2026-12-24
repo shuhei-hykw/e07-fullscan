@@ -483,6 +483,16 @@ left out; `in_tile` marks the one-view-per-place catalogue and
 `border_only` the lines a central view did not reproduce
 (`catalogue.parquet`, `dups.parquet`, `coverage.npz`). It removes
 duplicates only: rows are segments, not tracks.
+`vertex_prongs.py` measures the upper bound of a vertex-conditioned
+search on the v26 truth: elongated hits 4-25 um from a centre that point
+at it within 15 degrees are grouped into arms, maximised over the same
+grid of centres for truth vertices and for the other candidates (A + B'
+darkness top 3000, and crossings of two o2 lines), with permuted
+orientations as the chance level and the unoriented star as reference
+(`results/vertex_prongs/`; `--summary` redoes the tables only).
+`prong_control.py` is its positive control: the filled length along
+each true prong at the true centre, against random directions and after
+injecting ideal hits.
 
 ```bash
 D=../e07-g4-hypernuclei/data/images
@@ -502,6 +512,7 @@ python scripts/fullscan_oriented.py run        # then cut, support
 python scripts/label_lines.py sample           # then render; review
 python scripts/view_residual_map.py           # and --single
 python scripts/merge_views.py
+python scripts/vertex_prongs.py               # then --summary
 python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
   $D/twoview_v26_nagara80_A --events-per-set 1000 --variants o2 \
   --fixed-cuts results/real_oriented/cuts.json --save-lines \
