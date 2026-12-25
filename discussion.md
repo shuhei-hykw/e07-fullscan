@@ -4453,3 +4453,17 @@ negative is decisive (synthetic images favour the signal).
 - Stage 2: v2 and nofit (as defined in star_v3) on those lines, one evaluation on eight other new chance sets (40 and 60 um, four azimuths each).
   Decision on the mean of the eight, same rule as v3 (share lower by .05 at the same count, or 1.3 times the count at the same share; gain above
   2 sd, known stars .23 or more, share of the top 1 % of views not above v2). 40 and 60 um are also shown separately.
+
+## 2026-12-25 13:40 JST — Notes on the line labels, and the next star labels (fixed before the star_v4 result)
+
+- Rules given to the labeller on request (before or during production is not known): a track longer than the rails is a track; a track at another
+  angle is not_track if less than half of the line length stays between the rails, track_overrun if half or more; a track far from the line in
+  depth is not_track, 2-3 slices off is the same track.
+- Reading: 20-50 um is "about .8, systematic +-.1". One labeller. End points were not assessed. The correction (.87) is already by length.
+- Next star labels (70 crops): if star_v4 passes, both lists 24, nofit only 18, v2 only 8, A candidates in neither 6, chance catalogue points 8,
+  repeats 6; if not, v2 40, A candidates 8, chance points 8, repeats 6. Decoys are chance catalogue points, not random places (0/10 in the
+  preview: too easy).
+- Analysis: list purity weighted by stratum; low = good / all, high = (good + unclear) / all; if chance points are called good over .1 the
+  corrected value is the main one. Adopt if the low estimate is .5 or more and "nofit only" is not .25 or more below "both" (18 crops show only
+  large differences).
+- Page: open at the depth of the star; the guide starts with the definition (3 or more tracks from one point) and crossings of passing tracks (bad).
