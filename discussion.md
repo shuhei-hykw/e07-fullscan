@@ -4467,3 +4467,12 @@ negative is decisive (synthetic images favour the signal).
   corrected value is the main one. Adopt if the low estimate is .5 or more and "nofit only" is not .25 or more below "both" (18 crops show only
   large differences).
 - Page: open at the depth of the star; the guide starts with the definition (3 or more tracks from one point) and crossings of passing tracks (bad).
+
+## 2026-12-25 13:53 JST — star_v4: lines unchanged, the nofit version passes (human labels next)
+
+- 802 s, `results/star_v4/`. Stage 1: present lines 2,731 points / chance .224; without lines under 20 um 2,203 / .204; with lines up to N = 100
+  2,782 / .225. Neither rule is met, so the lines stay.
+- Stage 2 (eight new chance sets): .182 (sd .007) at the same count against .212 (.016) for v2; 1.47 times (.15) the count at the same share
+  (1.35 at 40 um, 1.58 at 60 um). Passes by condition (2) and the side conditions; not by (1), the drop is .03, not .05.
+- New list `stars.parquet`: 3,997 points (4 directions 2,144, 5 or more 1,851, 3 directions 2), chance share .21, known stars .314 (v2 .286:
+  22 against 20 stars, a small gain). Whether the added points are stars is for the human labels; until then v2 stays the official list.
