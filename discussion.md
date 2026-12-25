@@ -4402,3 +4402,26 @@ negative is decisive (synthetic images favour the signal).
 - The version without the refit would meet the count condition, but it was declared reference only before the run, so it is not adopted. A test of
   it needs a new fixed plan and the four azimuths not yet looked at for this version.
 - The user wants the line quality settled first: star work stops here until the 252 human line labels are in.
+
+## 2026-12-25 12:44 JST — Plan: how the human line labels decide the star input (fixed before any answer)
+
+- The analysis and prediction of 2026-12-14 and 12-19 (interior .8-.9) stay. This is what follows from them. No answers yet. Based on Fable's
+  proposal, checked on the data.
+- Star input (in_tile, N = 30, 1,335,643 lines): none under 100 px from the border, .015 under 300 px. Under 20 um .110, 20-50 um .651 (.264 fail
+  N = 10), 50 um or more .239. **The label set has only lines of 20 um or more, so it says nothing about shorter ones.** The edge strata do not
+  change the star input.
+- Quantity: P_track = (track + track_overrun) / (all - unclear), weighted to the stratum populations; 90 % intervals.
+- (i) Gate (interior, passing N = 10, 90 lines): .75 or more with lower limit .6 or more: lines are fine, go on to stars. Otherwise .6 or more: go
+  on with (ii). Under .6: no star work, repair the line stage first.
+- (ii) 20-50 um failing N = 10 (30 lines): under .5, or .25 or more below group (i) with the interval of the difference excluding 0: use only
+  N = 10 lines at this length. Below the N = 30 cut (20 lines): the cut is not relaxed; only if within .1 of the previous group is relaxing it
+  examined by (iii). Low support (orepro) is not a cut: neighbours see the tile centre only near their borders, so real lines score low there.
+- (iii) Groups not settled above, and lines under 20 um: compare star lists with and without them; leave them out if the chance share falls by .03
+  or more and the count by 10 % or less.
+- (iv) Decoys (decoy + shift) called a track: over .1 the corrected value is the main one; over .25 no exclusion by (ii), review the labelling.
+  Repeat agreement under .8: wider errors, and (ii) only if the interval of the difference excludes 0.
+- Stars afterwards: fix the lines, then rebuild v2 and the nofit version of star_v3 (definition fixed here, constants as they are). One evaluation
+  on new chance catalogues (four new azimuths, 40 and 60 um), same acceptance rule as v3. If it passes, draw the label sample from the union with
+  v2. The old 105 crops are not used.
+- How to read the display (left pair for the place, right image through depth for the decision, meaning of overrun) was explained to the labeller
+  before any production answer.
