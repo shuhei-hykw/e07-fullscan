@@ -4425,3 +4425,8 @@ negative is decisive (synthetic images favour the signal).
   v2. The old 105 crops are not used.
 - How to read the display (left pair for the place, right image through depth for the decision, meaning of overrun) was explained to the labeller
   before any production answer.
+
+## 2026-12-25 12:51 JST — Line review page opens at the depth of the line
+
+- Asked for by the user. `label_lines.py render` writes `start_slices.json` (slice at the middle of the line) and the review page shows it first
+  (before: the middle of the stack). Crops, sample and analysis plan unchanged; no production answer existed yet.

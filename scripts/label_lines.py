@@ -32,7 +32,8 @@ wide; <id>.png is the minimum projection over the segment's slices
 (+- SLAB_SLICES), plain and with two rails RAIL_PX beside the segment
 (the rails never cover it); <id>/sNN.png every slice plain, <id>/ov/
 the same with the rails drawn where the segment is within RAIL_DK
-slices of that slice (O key in the review page).
+slices of that slice (O key in the review page). START_FILE gives the
+slice at the middle of the segment, which the page shows first.
 
   python scripts/label_lines.py sample
   python scripts/label_lines.py render
@@ -90,6 +91,7 @@ RAIL = (0, 200, 255)     # BGR
 STRETCH_PCT = (1, 99)
 PROCS = 8
 KEY_STAMP = "KEY_SHA256"
+START_FILE = "start_slices.json"        # read by cli_review_crops.py
 
 
 def _len_bin(v):
@@ -331,6 +333,9 @@ def _render(key_path, crops):
   if stamp.exists() and stamp.read_text().strip() != sha:
     raise SystemExit(f"{crops} was rendered from a different key.csv")
   stamp.write_text(sha + "\n")
+  mid = ((key.s0 + key.s1) / 2).round().clip(lower=0).astype(int)
+  (crops / START_FILE).write_text(json.dumps(
+    {c: f"s{k:02d}.png" for c, k in zip(key.crop_id, mid)}))
   jobs = [(v, [r for r in g.to_dict("records")
                if not (crops / f"{r['crop_id']}.png").exists()], crops)
           for v, g in key.groupby("view")]

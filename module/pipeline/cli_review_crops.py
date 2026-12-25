@@ -13,13 +13,16 @@ beside the crop: W/S or Up/Down step through the slices, P plays; O
 toggles the same slices from <crop>/ov/ (e.g. with a drawn overlay).
 A click on the slice image records its pixel position and the slice
 shown (click_x, click_y, click_slice); --click-required a,b refuses
-those labels until a click is made.
+those labels until a click is made. An optional START_FILE in the crops
+dir, {crop name without .png: slice file name}, sets the slice shown
+first (default: the middle one).
 """
 from __future__ import annotations
 
 import argparse
 import csv
 import io
+import json
 import re
 import time
 from pathlib import Path
@@ -39,6 +42,7 @@ CATEGORIES = [
 _EXTRA_FIELDS = ("ts", "note", "seconds", "click_x", "click_y",
                  "click_slice")
 _NOTE_MAX = 200
+START_FILE = "start_slices.json"
 # Colours handed out in order to categories given on the command line
 _PALETTE = ["#4a4", "#c44", "#c84", "#888", "#48c", "#a4a"]
 
@@ -256,6 +260,7 @@ function clickAt(e) {
   drawClick();
 }
 const PLAY_MS = 150;
+const START = {{ start_json|safe }};   // {crop stem: slice file}
 
 let overlay = false;   // O: slices from <crop>/ov/ (drawn marks)
 
@@ -288,7 +293,9 @@ function loadSlices(name) {
       box.style.display = list.length ? 'flex' : 'none';
       document.getElementById('slice-range').max =
         Math.max(list.length - 1, 0);
-      showSlice(Math.floor(list.length / 2));
+      const stem = name.replace(/[.]png$/, '');
+      const at = list.indexOf(stem + '/' + START[stem]);
+      showSlice(at >= 0 ? at : Math.floor(list.length / 2));
     });
 }
 
@@ -407,6 +414,9 @@ def create_app(crops_dir: Path, labels_path: Path,
   names: list[str] = sorted(
     p.name for p in crops_dir.glob("*.png")
   )
+  start_file = crops_dir / START_FILE
+  starts = (json.loads(start_file.read_text())
+            if start_file.exists() else {})
   labels: dict[str, str] = {}
   # Per label: when it was given, the reviewer's note (e.g. why a crop
   # is unclear) and the seconds spent on the crop
@@ -454,7 +464,6 @@ def create_app(crops_dir: Path, labels_path: Path,
 
   @app.route("/review/")
   def review():
-    import json
     st = _stats()
     return render_template_string(
       _TMPL,
@@ -467,6 +476,7 @@ def create_app(crops_dir: Path, labels_path: Path,
         k: [int(v["click_x"]), int(v["click_y"]), v["click_slice"]]
         for k, v in extra.items() if v.get("click_x")}),
       need_click_json=json.dumps(list(need_click)),
+      start_json=json.dumps(starts),
       n_total=len(names),
       n_labeled=st["n_labeled"],
       pct=st["pct"],

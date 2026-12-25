@@ -464,7 +464,8 @@ decoys; repeats) into `results/label_lines/key.csv` (never shown to
 the labeller) and `label_lines.py render` the crops: a minimum
 projection plain and with two rails beside the line, and every slice,
 plain and in `ov/` with the rails (the review page's O key toggles
-them).
+them). `start_slices.json` holds the middle slice of each line, which the
+review page shows first (any crops directory may have this file).
 `view_residual_map.py` matches elongated hits of 400 random
 neighbour-view pairs with a loose box (6 px, 7.5 um, 15 degrees) and
 maps, on an 8 x 8 grid of image position, the match rate, a 40 um
