@@ -571,6 +571,7 @@ python scripts/star_rules.py
 python scripts/star_v2.py                     # and --blind
 python scripts/star_v3.py                     # rejected, about 10 min
 python scripts/star_v4.py                     # lines to use, nofit check
+python scripts/label_stars_v4.py sample       # then render; 70 crops
 python scripts/label_stars.py sample && python scripts/label_stars.py render
 python scripts/image_prongs.py                # and --control; 3 min, GPU
 python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \

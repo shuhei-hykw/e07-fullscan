@@ -4476,3 +4476,10 @@ negative is decisive (synthetic images favour the signal).
   (1.35 at 40 um, 1.58 at 60 um). Passes by condition (2) and the side conditions; not by (1), the drop is .03, not .05.
 - New list `stars.parquet`: 3,997 points (4 directions 2,144, 5 or more 1,851, 3 directions 2), chance share .21, known stars .314 (v2 .286:
   22 against 20 stars, a small gain). Whether the added points are stars is for the human labels; until then v2 stays the official list.
+
+## 2026-12-25 13:55 JST — Star label set (70 crops) ready
+
+- `scripts/label_stars_v4.py` -> `results/label_stars_v4/` (key.csv is not shown). Pools: both 1,845, new list only 2,046, v2 only 588, A
+  candidates in neither 412,522, chance points 6,248 (over the cut of the new list, more than 15 um from both lists). Places of old labels and
+  previews are left out of every pool.
+- Analysis as fixed before. "Both" is a match within 15 um in x, y (depth ignored). The old 105 crops are not used.

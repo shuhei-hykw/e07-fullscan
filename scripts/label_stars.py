@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -198,6 +199,9 @@ def render(key_path, crops):
   if stamp.exists() and stamp.read_text().strip() != sha:
     raise SystemExit(f"{crops} was rendered from a different key.csv")
   stamp.write_text(sha + "\n")
+  (crops / ll.START_FILE).write_text(json.dumps(
+    {c: f"s{int(round(k)):02d}.png" for c, k in
+     zip(key.crop_id, key.slice)}))
   jobs = [(v, g.to_dict("records"), crops)
           for v, g in key.groupby("view")]
   with ProcessPoolExecutor(PROCS) as pool:
