@@ -4430,3 +4430,26 @@ negative is decisive (synthetic images favour the signal).
 
 - Asked for by the user. `label_lines.py render` writes `start_slices.json` (slice at the middle of the line) and the review page shows it first
   (before: the middle of the stack). Crops, sample and analysis plan unchanged; no production answer existed yet.
+
+## 2026-12-25 13:38 JST — Human line labels (252): interior lines pass, P_track .87
+
+- `scripts/label_lines_result.py` -> `results/label_lines/result.txt`, analysis as fixed on 2026-12-14, 12-19, 12-25. 90 % intervals.
+- Interior, N = 10: P_track .89 [.77, .94] (unclear as false: .83 [.71, .90]). Decoys called a track .12 together (null 6/37 = .16, shift 0/12),
+  above .1, so the corrected .87 [.72, .93] is the main value. N = 30: .88 [.77, .91], corrected .85 [.73, .90]. Agrees with the prediction
+  (.8-.9); gate (i) passed.
+- By length (N = 10): 20-50 um .84 [.67, .93], 50-100 um 1.00 [.90, 1.00], 100 um or more .99 [.88, .99].
+- 20-50 um failing N = 10: .83 [.70, .91], kept. Under the N = 30 cut: .81 [.62, .93], within .1, so relaxing the cut is examined by (iii).
+- High minus low support .01 [-.12, .14]: low support does not mark a false line.
+- Edge (exploratory, few): under 100 px tangent .56 [.30, .79] (9), radial 1.00 (10); 100-300 px 1.00 (21). The prediction "mostly false" for
+  lines along the border under 100 px is not confirmed (about half).
+- Repeats 17/20 the same. Caution: median 1.7 s per crop and no overrun at all, so nothing is claimed about line lengths (P_clean). These labels
+  give no efficiency.
+
+## 2026-12-25 13:38 JST — Plan: lines for the stars, and the check of the nofit version (fixed before running)
+
+- `scripts/star_v4.py` -> `results/star_v4/`. Stage 1 (lines), v2 rule: present lines; without lines under 20 um; present lines plus those of 20 um
+  or more up to N = 100. Chance: 40 um, four azimuths, new random numbers. Drop the short lines if the chance share falls by .03 or more and the
+  count by 10 % or less. Add the weaker lines if the share rises by less than .03 and the count by 10 % or more. Otherwise keep the lines.
+- Stage 2: v2 and nofit (as defined in star_v3) on those lines, one evaluation on eight other new chance sets (40 and 60 um, four azimuths each).
+  Decision on the mean of the eight, same rule as v3 (share lower by .05 at the same count, or 1.3 times the count at the same share; gain above
+  2 sd, known stars .23 or more, share of the top 1 % of views not above v2). 40 and 60 um are also shown separately.

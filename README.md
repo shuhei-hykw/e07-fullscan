@@ -552,6 +552,7 @@ python scripts/long_tube_snr.py $D/twoview_v26_nagara30_A \
 python scripts/real_oriented_repro.py extract   # then lines, score
 python scripts/fullscan_oriented.py run        # then cut, support
 python scripts/label_lines.py sample           # then render; review
+python scripts/label_lines_result.py           # purity from the labels
 python scripts/view_residual_map.py           # and --single
 python scripts/merge_views.py
 python scripts/vertex_prongs.py               # then --summary
@@ -569,6 +570,7 @@ python scripts/star_feature.py
 python scripts/star_rules.py
 python scripts/star_v2.py                     # and --blind
 python scripts/star_v3.py                     # rejected, about 10 min
+python scripts/star_v4.py                     # lines to use, nofit check
 python scripts/label_stars.py sample && python scripts/label_stars.py render
 python scripts/image_prongs.py                # and --control; 3 min, GPU
 python scripts/oriented_lines.py $D/twoview_v26_nagara30_A \
