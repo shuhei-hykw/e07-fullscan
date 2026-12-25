@@ -4373,3 +4373,32 @@ negative is decisive (synthetic images favour the signal).
   efficiency.
 - No key, stratum or repeat is shown before the answers. The line labels
   (252) stay as planned; the order is the user's choice.
+
+## 2026-12-25 12:31 JST — Plan: star catalogue v3 (acceptance rule fixed before running)
+
+- The user asked for the list to be rebuilt (no reason given). Working aim: more stars at the chance share of v2. v2 and its label set (no
+  answers yet) are kept.
+- `scripts/star_v3.py` -> `results/star_v3/`. Same lines (in_tile, N = 30) and seeds as v2.
+  1. Refit the vertex to the lines near the seed that end there or stop up to 30 um short (weighted least squares, sigma 2 um in xy, 6 um in
+     depth, lines within 2.5 sigma).
+  2. Score = sum over directions 20 deg or more apart, the two seed lines excluded, of log(signal density / chance density): a 2D normal
+     against the local number (30-100 um around) of lines of the same kind (ends / 10-20 / 20-30 um short). 3 directions or more. No tuning.
+  3. Merge within 10 um, best score first.
+- Chance: the seed pair stays, all other lines move 40 um, and the whole procedure is run again. Four azimuths decide; the four between them are
+  kept for the final number. v2 is measured again with the same eight. The score itself is not trusted as a probability.
+- Accept if (1) at the v2 count the chance share is lower than v2 by .05 or more, or (2) at the v2 chance share the count is 1.3 times or more;
+  and also: gain above 2 sd between azimuths, known stars .23 or more at the v2 count, share of points in the top 1 % of views not above v2.
+  Otherwise v2 stays.
+- No fit, and a constant chance density, are run for reference only. No weight for A candidates in this round: it would push new stars down.
+- If accepted, the label sample is redrawn from the union of v2 and v3, with the plan recorded before any answer.
+
+## 2026-12-25 12:43 JST — Star catalogue v3 (fit + local chance) rejected, v2 stays
+
+- All 2,025 views, 620 s. Deciding azimuths: v2 chance share .221 (sd .010). v3 has .431 at the v2 count and 665 points at the v2 share; the
+  held-out azimuths agree (.436, 643 points; v2 .219). Neither condition is met. Known stars 16/70 (v2 20/70).
+- Reference versions: without the refit (local chance only) .191 at the v2 count and 4,030 points at the v2 share (sd 286, 1.48 times); with the
+  refit but one chance density per view .512 and 456 points. The refit hurts and the local chance helps, probably because the fit also moves
+  towards chance lines (not checked).
+- The version without the refit would meet the count condition, but it was declared reference only before the run, so it is not adopted. A test of
+  it needs a new fixed plan and the four azimuths not yet looked at for this version.
+- The user wants the line quality settled first: star work stops here until the 252 human line labels are in.
