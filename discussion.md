@@ -4483,3 +4483,28 @@ negative is decisive (synthetic images favour the signal).
   candidates in neither 412,522, chance points 6,248 (over the cut of the new list, more than 15 um from both lists). Places of old labels and
   previews are left out of every pool.
 - Analysis as fixed before. "Both" is a match within 15 um in x, y (depth ignored). The old 105 crops are not used.
+
+## 2026-12-25 13:56 JST — Plan: image learning for short heavy prongs, order of the gates (fixed before answers and runs)
+
+- The user's go-ahead covers the small gate tests. Full training or more synthetic data needs a new question. Failure is the likelier outcome.
+- Aim: long lines stay with o2; only heavy prongs of 20 um or less. Positive pixels are heavy, dark, thick tracks of any length; length is
+  decided afterwards.
+- Gate 0 (human eye): `scripts/label_prongs.py` -> `results/label_prongs/`, side A of twoview_v26 only, kept apart from later training and test
+  events. Synthetic vertices with a heavy prong of 8-20 um 24, far ends of long synthetic tracks 12, ends of long real lines 16, real stars (old
+  good labels) 8, repeats 6: 66. Places jittered by +-5 um. Answers yes / unclear / no (does a short thick prong start in the ring).
+  Accuracy = mean of the yes share on synthetic vertices and the no share on the 28 negatives, unclear counted wrong: .8 or more go to gate A,
+  under .65 stop, between ask Fable. Real stars are only reported. The two kinds of negatives are also shown apart: real line ends may hold real
+  prongs.
+- Gate A (one small network, one setting): prongs at line ends in unseen events and unseen background views; against both real line ends and
+  synthetic far ends .30 or more at the top 1 % and .15 or more at .2 %, and .15 above the best baseline without learning (hits; darkness only) at
+  1 %. Under .10 at 1 %: stop.
+- Gate B (real data), in the same test: 40 or more real short prongs accepted by eye; recall at 1 % at least 60 % of the synthetic one and .2.
+- Against leaks: synthetic structures among the negatives, synthetic darkness matched to real tracks and varied, check that an empty embedding
+  equals the original, split by event and background view, only places 530 px or more from the border, high-scoring negatives checked by eye.
+- Material: about 1,000 heavy prongs under 20 um in the v26 embedded sets (evalV 308, nagara 306, twoview side A 339, others 61); shared events
+  not checked yet.
+
+## 2026-12-25 13:56 JST — Gate 0 set (66 crops) ready
+
+- `results/label_prongs/` (key.csv is not shown). Pools: synthetic vertices 41, synthetic far ends 19, real line ends 1,439 (of a sample of
+  2,000 lines), real stars 43. The 6 practice crops carry their answer in the name. Separate from the 70 star crops, in any order.
