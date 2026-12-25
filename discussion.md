@@ -4508,3 +4508,12 @@ negative is decisive (synthetic images favour the signal).
 
 - `results/label_prongs/` (key.csv is not shown). Pools: synthetic vertices 41, synthetic far ends 19, real line ends 1,439 (of a sample of
   2,000 lines), real stars 43. The 6 practice crops carry their answer in the name. Separate from the 70 star crops, in any order.
+
+## 2026-12-25 13:56 JST — Correction: about 700 distinct short heavy prongs, not 1,000
+
+- 101 of the 110 events of twoview_v26 side A are the events of v26_embed_nagara (91) or tune (10) on other backgrounds. Distinct heavy prongs
+  under 20 um: about 700 (evalV 308, nagara 306, evalA 33, tune 28, few from twoview alone), under Fable's 1,000.
+- evalV (100 events) shares neither events nor views with the others: gate A is tested on evalV and trained on nagara, tune and evalA. twoview is
+  used up by gate 0. Gate 0 shares 101 events with training, but it tests the eye, not the network.
+- About 370 prongs for training; pixels of long heavy tracks are positives too. A loss could mean no information or too little data, so a curve
+  against the training size is reported.
